@@ -2,13 +2,13 @@
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 import re
-from .db import connection
+from .db import connection, columns, columns
 from .service import fail,audit
 SCHEMA="""CREATE TABLE IF NOT EXISTS terminals(code TEXT PRIMARY KEY,name TEXT NOT NULL,event TEXT NOT NULL DEFAULT '',discount_bps INTEGER NOT NULL DEFAULT 0,mac TEXT,active INTEGER NOT NULL DEFAULT 1);
-INSERT OR IGNORE INTO terminals(code,name) VALUES ('SEDE-01','Livraria — caixa principal');"""
+INSERT INTO terminals(code,name) VALUES ('SEDE-01','Livraria — caixa principal') ON CONFLICT(code) DO NOTHING;"""
 def migrate(c):
     for table,fields in [('sessions',{'terminal_code':"TEXT NOT NULL DEFAULT 'SEDE-01'"}),('registers',{'terminal_code':"TEXT NOT NULL DEFAULT 'SEDE-01'",'terminal_name':'TEXT','event_name':'TEXT','event_discount_bps':'INTEGER NOT NULL DEFAULT 0','opening_ip':'TEXT','closing_ip':'TEXT','terminal_mac':'TEXT'}),('sales',{'terminal_code':"TEXT NOT NULL DEFAULT 'SEDE-01'",'terminal_name':'TEXT','event_name':'TEXT','event_discount_bps':'INTEGER NOT NULL DEFAULT 0','device_ip':'TEXT','terminal_mac':'TEXT'})]:
-        existing={x[1] for x in c.execute(f'PRAGMA table_info({table})')}
+        existing=columns(c, table)
         for k,v in fields.items():
             if k not in existing:c.execute(f'ALTER TABLE {table} ADD COLUMN {k} {v}')
     c.execute('CREATE UNIQUE INDEX IF NOT EXISTS one_open_per_terminal ON registers(terminal_code) WHERE closed IS NULL')

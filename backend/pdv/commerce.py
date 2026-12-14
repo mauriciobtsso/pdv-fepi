@@ -135,7 +135,7 @@ def routes(require):
     def create(d:Customer,u=Depends(require('customers'))):
         with connection(True) as c:
             check_customer(c,d)
-            rid=c.execute('INSERT INTO customers(name,phone,email,cpf) VALUES (?,?,?,?)',(d.name.strip(),d.phone.strip(),d.email.strip(),d.cpf)).lastrowid
+            rid=c.execute('INSERT INTO customers(name,phone,email,cpf) VALUES (?,?,?,?) RETURNING id',(d.name.strip(),d.phone.strip(),d.email.strip(),d.cpf)).fetchone()[0]
             audit(c,u['id'],'customer_created',{'id':rid}); return {'id':rid}
     @r.get('/checkout/customers')
     def checkout_customers(q:str,u=Depends(require('sell'))):

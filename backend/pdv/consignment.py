@@ -95,7 +95,7 @@ def details(c,cid):
     out['lines']=[dict(x) for x in c.execute('SELECT * FROM consignment_open WHERE contract_id=? ORDER BY name',(cid,))]
     for l in out['lines']:
         l['gross']=l['quantity']*l['price'];l['commission']=commission(l['gross']);l['fepi']=l['gross']-l['commission']
-    out['events']=[dict(x) for x in c.execute('SELECT e.*,r.reference FROM consignment_events e LEFT JOIN consignment_reconciliations r ON r.event_id=e.id WHERE contract_id=? ORDER BY e.rowid',(cid,))]
+    out['events']=[dict(x) for x in c.execute('SELECT e.*,r.reference FROM consignment_events e LEFT JOIN consignment_reconciliations r ON r.event_id=e.id WHERE contract_id=? ORDER BY e.created,e.id',(cid,))]
     out['gross']=sum(l['gross'] for l in out['lines']);out['commission']=sum(l['commission'] for l in out['lines']);out['fepi']=out['gross']-out['commission']
     out['mode']=c.execute("SELECT value FROM settings WHERE key='mode'").fetchone()[0]
     out['receivable']=sum(e['gross']-e['commission'] for e in out['events']);out['remaining']=sum(l['remaining'] for l in out['lines']);return out
@@ -106,7 +106,7 @@ def inspect(c,flag):
     for r in c.execute("SELECT e.*,m.delta,m.sku AS movement_sku FROM consignment_events e LEFT JOIN stock_movements m ON m.id=e.movement_id WHERE (e.kind='sold' AND (m.id IS NULL OR m.delta<>-e.quantity OR m.sku<>e.sku)) OR (e.kind='return' AND (e.movement_id IS NOT NULL OR e.gross<>0 OR e.commission<>0))"):
         flag('stock:consignment:event:'+r['id'],'Consignação: movimentação divergente',dict(r))
     previous={}
-    for r in c.execute("SELECT e.*,l.price FROM consignment_events e JOIN consignment_lines l ON l.contract_id=e.contract_id AND l.sku=e.sku WHERE e.kind='sold' ORDER BY e.rowid"):
+    for r in c.execute("SELECT e.*,l.price FROM consignment_events e JOIN consignment_lines l ON l.contract_id=e.contract_id AND l.sku=e.sku WHERE e.kind='sold' ORDER BY e.created,e.id"):
         k=(r['contract_id'],r['sku']);before=previous.get(k,0);gross=r['quantity']*r['price'];previous[k]=before+gross
         if r['gross']!=gross or r['commission']!=commission(before+gross)-commission(before):flag('consignment:money:'+r['id'],'Consignação: valores divergentes',dict(r))
 
@@ -192,8 +192,7 @@ def routes(require):
             if f.kind=='sold':
                 p=c.execute('SELECT stock FROM products WHERE sku=?',(f.sku,)).fetchone();ledger=c.execute('SELECT after_qty FROM stock_movements WHERE sku=? ORDER BY id DESC LIMIT 1',(f.sku,)).fetchone()
                 if not ledger or ledger[0]!=p[0] or p[0]<reserved(c,f.sku):fail('Estoque divergente')
-                c.execute('UPDATE products SET stock=stock-? WHERE sku=?',(f.quantity,f.sku));record(c,f.sku,u['id'],'import',p[0],p[0]-f.quantity)
-                mid=c.execute('SELECT last_insert_rowid()').fetchone()[0];gross=l['price']*f.quantity
+                c.execute('UPDATE products SET stock=stock-? WHERE sku=?',(f.quantity,f.sku));mid=record(c,f.sku,u['id'],'import',p[0],p[0]-f.quantity);gross=l['price']*f.quantity
                 previous=c.execute("SELECT COALESCE(SUM(gross),0) FROM consignment_events WHERE contract_id=? AND sku=? AND kind='sold'",(cid,f.sku)).fetchone()[0];retained=commission(previous+gross)-commission(previous)
             c.execute('INSERT INTO consignment_events(id,contract_id,sku,kind,quantity,gross,commission,user_id,movement_id) VALUES (?,?,?,?,?,?,?,?,?)',(f.id,cid,f.sku,f.kind,f.quantity,gross,retained,u['id'],mid))
             audit(c,u['id'],'consignment_'+f.kind,{'id':cid,'event':f.id,'sku':f.sku,'quantity':f.quantity});return details(c,cid)

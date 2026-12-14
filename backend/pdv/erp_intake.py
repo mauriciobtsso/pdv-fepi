@@ -244,8 +244,8 @@ def apply_lot(lot, user):
                 if label=='Estoque Padrão' or qty:
                     c.execute('INSERT INTO marketup_snapshot VALUES (?,?,?,?,?,?)',
                               (code,label,p['name'],qty,p['price'],p['cost']))
-        c.execute("INSERT OR REPLACE INTO settings VALUES ('marketup_batch_date',?)",(stamp,))
-        c.execute("INSERT OR REPLACE INTO settings VALUES ('catalog_import',CURRENT_TIMESTAMP)")
+        c.execute("INSERT INTO settings VALUES ('marketup_batch_date',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(stamp,))
+        c.execute("INSERT INTO settings VALUES ('catalog_import',CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
         audit(c,user['id'],'marketup_catalog_export',{'hash':digest,'rows':len(items),'date':date.isoformat()})
         return checks|{'applied':True}
 

@@ -29,10 +29,11 @@ def check_sales(c,a,b,m):
 
 def ofx(c,start,end,register_id=None):
     a,b=window(start,end); m=mode(c)
+    payment_seq=db.payment_order('p')
     scope=' AND s.register_id='+str(int(register_id)) if register_id is not None else ''
     check_sales(c,a,b,m)
     account=c.execute("SELECT value FROM settings WHERE key='export_account'").fetchone()[0]+'-'+m
-    payments=rows(c,'''SELECT s.id,s.created,p.method,p.amount,p.installments,p.rowid AS seq FROM sales s JOIN payments p ON p.sale_id=s.id WHERE s.created>=? AND s.created<? AND s.mode=?'''+scope+''' ORDER BY s.created,s.id,p.rowid''',(a,b,m))
+    payments=rows(c,f'''SELECT s.id,s.created,p.method,p.amount,p.installments,{payment_seq} AS seq FROM sales s JOIN payments p ON p.sale_id=s.id WHERE s.created>=? AND s.created<? AND s.mode=?'''+scope+f''' ORDER BY s.created,s.id,{payment_seq}''',(a,b,m))
     balance=c.execute('SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN sales s ON p.sale_id=s.id WHERE s.created<? AND s.mode=?'+scope,(b,m)).fetchone()[0]
     root=ET.Element('OFX')
     def add(parent,tag,value=None):
@@ -56,11 +57,12 @@ def csv_data(data,fields):
 
 def weekly(c,start,end,register_id=None):
     a,b=window(start,end);m=mode(c)
+    payment_seq=db.payment_order('p')
     scope=' AND s.register_id='+str(int(register_id)) if register_id is not None else ''
     check_sales(c,a,b,m)
     sales=rows(c,'''SELECT s.id,s.created,s.user_id,s.register_id,s.customer_id,s.seller_id,s.total,s.mode,s.terminal_code,s.terminal_name,s.event_name,s.coupon_code,s.device_ip,s.terminal_mac,o.status,o.external_ref FROM sales s JOIN outbox o ON s.id=o.sale_id WHERE s.created>=? AND s.created<? AND s.mode=?'''+scope+''' ORDER BY s.created,s.id''',(a,b,m))
     lines=rows(c,'''SELECT l.sale_id,l.sku,p.barcode,l.name,l.quantity,l.unit_price,l.discount,l.quantity*l.unit_price-l.discount AS total,COALESCE(sp.rule,'') AS promotion_rule,COALESCE(sp.discount,0) AS campaign_discount FROM lines l LEFT JOIN sale_promotions sp ON sp.sale_id=l.sale_id AND sp.sku=l.sku JOIN sales s ON s.id=l.sale_id JOIN products p ON p.sku=l.sku WHERE s.created>=? AND s.created<? AND s.mode=?'''+scope+''' ORDER BY l.sale_id,l.sku''',(a,b,m))
-    pays=rows(c,'''SELECT p.sale_id,p.method,p.amount,p.installments FROM payments p JOIN sales s ON s.id=p.sale_id WHERE s.created>=? AND s.created<? AND s.mode=?'''+scope+''' ORDER BY p.sale_id,p.rowid''',(a,b,m))
+    pays=rows(c,f'''SELECT p.sale_id,p.method,p.amount,p.installments FROM payments p JOIN sales s ON s.id=p.sale_id WHERE s.created>=? AND s.created<? AND s.mode=?'''+scope+f''' ORDER BY p.sale_id,{payment_seq}''',(a,b,m))
     stock=rows(c,'''SELECT p.sku,p.barcode,p.name,p.price,p.stock AS stock_now,COALESCE((SELECT SUM(remaining) FROM consignment_open WHERE sku=p.sku),0) AS reserved,MAX(0,p.stock-COALESCE((SELECT SUM(remaining) FROM consignment_open WHERE sku=p.sku),0)) AS available,p.active,COALESCE((SELECT SUM(l.quantity) FROM lines l JOIN sales s ON s.id=l.sale_id WHERE l.sku=p.sku AND s.created>=? AND s.created<? AND s.mode=?'''+scope+'''),0) AS sold_period,COALESCE((SELECT SUM(l.quantity) FROM lines l JOIN outbox o ON o.sale_id=l.sale_id WHERE l.sku=p.sku AND o.status='pending_manual'),0) AS pending_all FROM products p ORDER BY p.sku''',(a,b,m))
     moves=rows(c,'''SELECT id,sku,kind,before_qty,after_qty,delta,sale_id,created FROM stock_movements WHERE created>=? AND created<?'''+(' AND sale_id IN (SELECT id FROM sales WHERE register_id='+str(int(register_id))+')' if register_id is not None else '')+' ORDER BY id',(a,b))
     for p in stock:
@@ -77,7 +79,7 @@ def pending_workbook(c,a,b,register_id=None):
     # Human/automation staging format. Does not assert a MarketUP import contract.
     from openpyxl import Workbook
     from openpyxl.styles import Font,PatternFill
-    m=mode(c);check_sales(c,a,b,m)
+    m=mode(c);check_sales(c,a,b,m);payment_seq=db.payment_order('p')
     scope=' AND s.register_id='+str(int(register_id)) if register_id is not None else ''
     w=Workbook();ws=w.active;ws.title='Itens pendentes'
     ws.append(['ID venda PDV','Data UTC','SKU','Código de barras','Produto','Quantidade','Preço unitário (R$)','Desconto do item (R$)','Total item (R$)'])
@@ -86,7 +88,7 @@ def pending_workbook(c,a,b,register_id=None):
         for cell in ws[ws.max_row][:5]:cell.data_type='s';cell.number_format='@'
         for cell in ws[ws.max_row][6:]:cell.number_format='0.00'
     pay=w.create_sheet('Pagamentos pendentes');pay.append(['ID venda PDV','Forma de pagamento','Valor (R$)','Parcelas'])
-    for x in c.execute("""SELECT s.id,p.method,p.amount,p.installments FROM sales s JOIN outbox o ON o.sale_id=s.id JOIN payments p ON p.sale_id=s.id WHERE s.mode=? AND s.created>=? AND s.created<? AND o.status='pending_manual'"""+scope+""" ORDER BY s.id,p.rowid""",(m,a,b)):
+    for x in c.execute(f"""SELECT s.id,p.method,p.amount,p.installments FROM sales s JOIN outbox o ON o.sale_id=s.id JOIN payments p ON p.sale_id=s.id WHERE s.mode=? AND s.created>=? AND s.created<? AND o.status='pending_manual'"""+scope+f""" ORDER BY s.id,{payment_seq}""",(m,a,b)):
         pay.append([x[0],x[1],x[2]/100,x[3]]);pay.cell(pay.max_row,1).data_type='s';pay.cell(pay.max_row,3).number_format='0.00'
     for sheet in (ws,pay):
         sheet.freeze_panes='A2';sheet.auto_filter.ref=sheet.dimensions

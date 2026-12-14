@@ -11,8 +11,8 @@ def initialize_ledger(c):
 
 
 def record(c,sku,user,kind,before,after,sale_id=None):
-    c.execute('''INSERT INTO stock_movements(sku,user_id,kind,before_qty,after_qty,delta,sale_id)
-                 VALUES (?,?,?,?,?,?,?)''',(sku,user,kind,before,after,after-before,sale_id))
+    return c.execute('''INSERT INTO stock_movements(sku,user_id,kind,before_qty,after_qty,delta,sale_id)
+                 VALUES (?,?,?,?,?,?,?) RETURNING id''',(sku,user,kind,before,after,after-before,sale_id)).fetchone()[0]
 
 
 def inspect(c,flag):

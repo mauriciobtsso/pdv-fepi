@@ -110,6 +110,12 @@ app.include_router(enrollment_router(require))
 from .receipts_pdf import router as receipt_router
 app.include_router(receipt_router(require))
 
+@app.get('/health')
+def health():
+    with connection() as c:
+        c.execute('SELECT 1').fetchone()
+    return {'status':'ok'}
+
 @app.post('/api/login')
 def login(data:Login,request:Request):
     if os.environ.get('PDV_REQUIRE_DEVICE_ID')=='1' and not data.device_id:fail('Identificação do dispositivo obrigatória. Atualize a interface e entre novamente.',422)

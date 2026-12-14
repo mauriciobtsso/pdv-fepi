@@ -4,7 +4,7 @@ from typing import Literal
 from pathlib import Path
 from pydantic import BaseModel, Field, model_validator
 from fastapi import APIRouter, Depends
-from .db import connection
+from .db import connection, columns, payment_order
 
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS product_costs(sku TEXT PRIMARY KEY REFERENCES products(sku),unit_cost INTEGER CHECK(unit_cost>=0),origin TEXT NOT NULL,reference TEXT NOT NULL);
@@ -47,10 +47,10 @@ class Cost(BaseModel):
         return self
 
 def init(c):
-    if 'fiscal_mills' not in {r[1] for r in c.execute('PRAGMA table_info(product_costs)')}:
+    if 'fiscal_mills' not in columns(c, 'product_costs'):
         c.execute('ALTER TABLE product_costs ADD COLUMN fiscal_mills INTEGER CHECK(fiscal_mills>=0)')
     # Snapshot is historical; do not overwrite manually confirmed cost on restart.
-    c.execute('''INSERT OR IGNORE INTO product_costs(sku,unit_cost,origin,reference) SELECT p.sku,m.cost_cents,CASE WHEN m.cost_cents=0 THEN 'zero_unverified' ELSE 'purchase' END,'Relatório inicial MarketUP — Estoque Padrão' FROM products p JOIN marketup_snapshot m ON m.barcode=p.barcode AND m.location='Estoque Padrão' WHERE p.sku=m.barcode AND m.cost_cents>=0 AND p.source='marketup_export' ''')
+    c.execute('''INSERT INTO product_costs(sku,unit_cost,origin,reference) SELECT p.sku,m.cost_cents,CASE WHEN m.cost_cents=0 THEN 'zero_unverified' ELSE 'purchase' END,'Relatório inicial MarketUP — Estoque Padrão' FROM products p JOIN marketup_snapshot m ON m.barcode=p.barcode AND m.location='Estoque Padrão' WHERE p.sku=m.barcode AND m.cost_cents>=0 AND p.source='marketup_export' ON CONFLICT(sku) DO NOTHING ''')
 
     if not c.execute("SELECT 1 FROM settings WHERE key='boa_nova_costs_1043012'").fetchone() and c.execute("SELECT 1 FROM settings WHERE key='initial_marketup_snapshot'").fetchone():
         doc=json.loads((Path(__file__).parent/'data'/'boa_nova_costs.json').read_text())
@@ -138,7 +138,7 @@ def verify_financial(c,sale_id,detail):
     rows=detail['items']; payments=detail['payments']; cfg=detail['config']
     actual={r['sku']:r for r in c.execute('SELECT * FROM lines WHERE sale_id=?',(sale_id,))}
     if len(rows)!=len(actual) or set(actual)!={r['sku'] for r in rows}:return False
-    stored=list(c.execute('SELECT * FROM payments WHERE sale_id=? ORDER BY rowid',(sale_id,)))
+    stored=list(c.execute(f'SELECT * FROM payments WHERE sale_id=? ORDER BY {payment_order("")}',(sale_id,)))
     if len(stored)!=len(payments):return False
     weights=[r['net'] for r in rows]; denominator=sum(weights)
     if denominator<=0:return False

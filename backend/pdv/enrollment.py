@@ -60,7 +60,7 @@ def router(require):
                 if not role or set(json.loads(role[0]))!={'sell','cash'}:error=('Perfil Operador alterado. Solicite conferência administrativa.',409)
                 elif c.execute('SELECT 1 FROM users WHERE lower(username)=lower(?) OR cpf=?',(d.username,d.cpf)).fetchone():error=('Cadastro já existente. Procure a administração.',409)
                 else:
-                    uid=c.execute("INSERT INTO users(username,password,role,full_name,cpf) VALUES (?,?,'Operador',?,?)",(d.username,hash_password(d.password),d.full_name,d.cpf)).lastrowid
+                    uid=c.execute("INSERT INTO users(username,password,role,full_name,cpf) VALUES (?,?,'Operador',?,?) RETURNING id",(d.username,hash_password(d.password),d.full_name,d.cpf)).fetchone()[0]
                     c.execute('UPDATE operator_invites SET used_by=? WHERE digest=?',(uid,row['digest']))
                     c.execute('INSERT INTO enrolled_operator_terminals VALUES (?,?)',(uid,row['terminal_code']))
                     audit(c,uid,'operator_enrolled',{'terminal':row['terminal_code'],'authorized_by':row['created_by']})

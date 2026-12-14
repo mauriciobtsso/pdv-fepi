@@ -1,10 +1,24 @@
-import os, sqlite3, hashlib, secrets
+import os, re, sqlite3, hashlib, secrets
 from contextlib import contextmanager
 from pathlib import Path
 
 DB = Path(os.environ.get('PDV_DB', 'data/pdv.sqlite3'))
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+POSTGRES = bool(DATABASE_URL)
 PERMISSIONS = ['sell','price_override','discount','catalog','cash','reports','users','sync','backup','customers','members_admin','members_receive','profit_admin','profit_view','consignment']
 ROLES = {'Administrador': PERMISSIONS, 'Gerente': ['sell','price_override','discount','catalog','cash','reports','sync'], 'Operador': ['sell','cash']}
+
+def columns(c, table):
+    """Return table columns on SQLite and PostgreSQL without PRAGMA in cloud code."""
+    if POSTGRES:
+        rows=c.execute("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name=? ORDER BY ordinal_position",(table,)).fetchall()
+        return {r[0] if not hasattr(r, 'keys') else r['column_name'] for r in rows}
+    return {r[1] for r in c.execute(f'PRAGMA table_info({table})')}
+
+def payment_order(alias='p'):
+    """Return the stable payment sequence column for the active backend."""
+    column='id' if POSTGRES else 'rowid'
+    return f'{alias}.{column}' if alias else column
 
 def hash_password(password, salt=None):
     salt = salt or secrets.token_hex(16)
@@ -13,21 +27,102 @@ def hash_password(password, salt=None):
 def verify_password(password, encoded):
     return secrets.compare_digest(hash_password(password, encoded.split(':')[0]), encoded)
 
+class PostgresCursor:
+    """Adapta a interface usada pelo código SQLite para psycopg."""
+
+    _returning_tables = {'audit', 'cash_counts', 'customers', 'registers', 'stock_movements', 'users'}
+
+    def __init__(self, cursor):
+        self._cursor = cursor
+        self._inserted_id = None
+
+    @staticmethod
+    def _replace_sql(sql):
+        sql = re.sub(r'\bINSERT\s+OR\s+IGNORE\s+INTO\b', 'INSERT INTO', sql, flags=re.I)
+        sql = re.sub(r'\bINSERT\s+OR\s+REPLACE\s+INTO\s+settings\b', 'INSERT INTO settings', sql, flags=re.I)
+        sql = re.sub(r'\bPRAGMA\s+journal_mode=WAL\b', 'SELECT 1', sql, flags=re.I)
+        match = re.fullmatch(r'\s*PRAGMA\s+table_info\((\w+)\)\s*', sql, flags=re.I)
+        if match:
+            table = match.group(1)
+            return ("SELECT ordinal_position - 1 AS cid, column_name AS name, data_type AS type, "
+                    "(is_nullable = 'NO') AS notnull, column_default AS dflt_value, ordinal_position AS pk "
+                    "FROM information_schema.columns WHERE table_schema='public' AND table_name=%s "
+                    "ORDER BY ordinal_position"), (table,)
+        sql = sql.replace('?', '%s')
+        if re.search(r'\bINSERT\s+INTO\s+settings\b', sql, flags=re.I) and 'ON CONFLICT' not in sql.upper():
+            sql += ' ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value'
+        return sql, None
+
+    def execute(self, sql, params=None):
+        sql, pragma_params = self._replace_sql(sql)
+        params = pragma_params if pragma_params is not None else params
+        self._inserted_id = None
+        match = re.match(r'\s*INSERT\s+INTO\s+(\w+)', sql, flags=re.I)
+        if match and match.group(1).lower() in self._returning_tables and 'RETURNING' not in sql.upper():
+            sql += ' RETURNING id'
+        self._cursor.execute(sql, params)
+        if match and match.group(1).lower() in self._returning_tables:
+            row = self._cursor.fetchone()
+            self._inserted_id = row[0] if row else None
+        return self
+
+    def executemany(self, sql, seq):
+        sql, pragma_params = self._replace_sql(sql)
+        if pragma_params is not None:
+            raise ValueError('PRAGMA não aceita executemany')
+        self._cursor.executemany(sql, [tuple(x) for x in seq])
+        return self
+
+    def executescript(self, script):
+        for statement in script.split(';'):
+            if statement.strip():
+                self.execute(statement)
+        return self
+
+    def fetchone(self):
+        return self._cursor.fetchone()
+
+    def fetchall(self):
+        return self._cursor.fetchall()
+
+    def __iter__(self):
+        return iter(self._cursor)
+
+    @property
+    def rowcount(self):
+        return self._cursor.rowcount
+
+    @property
+    def lastrowid(self):
+        return self._inserted_id
+
+
 @contextmanager
 def connection(write=False):
-    DB.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB, timeout=10, isolation_level=None)
-    conn.row_factory = sqlite3.Row
-    conn.execute('PRAGMA foreign_keys=ON')
-    conn.execute('PRAGMA synchronous=FULL')
+    if not POSTGRES:
+        DB.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(DB, timeout=10, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA foreign_keys=ON')
+        conn.execute('PRAGMA synchronous=FULL')
+        cursor = conn
+    else:
+        import psycopg
+        from psycopg.rows import dict_row
+        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+        cursor = PostgresCursor(conn.cursor())
     try:
-        if write: conn.execute('BEGIN IMMEDIATE')
-        yield conn
-        if write: conn.commit()
+        if write and not POSTGRES:
+            conn.execute('BEGIN IMMEDIATE')
+        yield cursor
+        if write or POSTGRES:
+            conn.commit()
     except BaseException:
-        if write: conn.rollback()
+        if write or POSTGRES:
+            conn.rollback()
         raise
-    finally: conn.close()
+    finally:
+        conn.close()
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS roles(name TEXT PRIMARY KEY, permissions TEXT NOT NULL);
@@ -58,30 +153,31 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 def initialize():
     import json
     with connection() as c:
-        c.execute('PRAGMA journal_mode=WAL')
-        c.executescript(SCHEMA)
-        from .commerce import SCHEMA as COMMERCE_SCHEMA
-        c.executescript(COMMERCE_SCHEMA)
-        from .seed import SCHEMA as SEED_SCHEMA
-        c.executescript(SEED_SCHEMA)
-        from .profit import SCHEMA as PROFIT_SCHEMA
-        c.executescript(PROFIT_SCHEMA)
-        from .annual import SCHEMA as ANNUAL_SCHEMA
-        from .receivables import SCHEMA as RECEIVABLE_SCHEMA
-        c.executescript(ANNUAL_SCHEMA)
-        c.executescript(RECEIVABLE_SCHEMA)
-        from .consignment import SCHEMA as CONSIGNMENT_SCHEMA
-        c.executescript(CONSIGNMENT_SCHEMA)
-        from .durability import SCHEMA as DURABILITY_SCHEMA
-        c.executescript(DURABILITY_SCHEMA)
-        from .recovery import SCHEMA as RECOVERY_SCHEMA
-        c.executescript(RECOVERY_SCHEMA)
-        from .terminals import SCHEMA as TERMINAL_SCHEMA
-        c.executescript(TERMINAL_SCHEMA)
-        from .enrollment import SCHEMA as ENROLLMENT_SCHEMA
-        c.executescript(ENROLLMENT_SCHEMA)
-        c.execute('CREATE TABLE IF NOT EXISTS enrolled_operator_terminals(user_id INTEGER PRIMARY KEY REFERENCES users(id), terminal_code TEXT NOT NULL REFERENCES terminals(code))')
-        if "backup_drive_state" not in {r[1] for r in c.execute("PRAGMA table_info(durability_jobs)")}:
+        if not POSTGRES:
+            c.execute('PRAGMA journal_mode=WAL')
+            c.executescript(SCHEMA)
+            from .commerce import SCHEMA as COMMERCE_SCHEMA
+            c.executescript(COMMERCE_SCHEMA)
+            from .seed import SCHEMA as SEED_SCHEMA
+            c.executescript(SEED_SCHEMA)
+            from .profit import SCHEMA as PROFIT_SCHEMA
+            c.executescript(PROFIT_SCHEMA)
+            from .annual import SCHEMA as ANNUAL_SCHEMA
+            from .receivables import SCHEMA as RECEIVABLE_SCHEMA
+            c.executescript(ANNUAL_SCHEMA)
+            c.executescript(RECEIVABLE_SCHEMA)
+            from .consignment import SCHEMA as CONSIGNMENT_SCHEMA
+            c.executescript(CONSIGNMENT_SCHEMA)
+            from .durability import SCHEMA as DURABILITY_SCHEMA
+            c.executescript(DURABILITY_SCHEMA)
+            from .recovery import SCHEMA as RECOVERY_SCHEMA
+            c.executescript(RECOVERY_SCHEMA)
+            from .terminals import SCHEMA as TERMINAL_SCHEMA
+            c.executescript(TERMINAL_SCHEMA)
+            from .enrollment import SCHEMA as ENROLLMENT_SCHEMA
+            c.executescript(ENROLLMENT_SCHEMA)
+            c.execute('CREATE TABLE IF NOT EXISTS enrolled_operator_terminals(user_id INTEGER PRIMARY KEY REFERENCES users(id), terminal_code TEXT NOT NULL REFERENCES terminals(code))')
+        if "backup_drive_state" not in columns(c, 'durability_jobs'):
             c.execute("ALTER TABLE durability_jobs ADD COLUMN backup_drive_state TEXT NOT NULL DEFAULT 'pending'")
     with connection(True) as c:
         from .drive_delivery import SCHEMA as DRIVE_DELIVERY_SCHEMA
@@ -90,9 +186,9 @@ def initialize():
         c.execute(PROOF_SCHEMA)
         from .terminals import migrate
         migrate(c)
-        if "restricted" not in {r[1] for r in c.execute("PRAGMA table_info(terminals)")}:
+        if "restricted" not in columns(c, 'terminals'):
             c.execute("ALTER TABLE terminals ADD COLUMN restricted INTEGER NOT NULL DEFAULT 0")
-        if "coupon_code" not in {r[1] for r in c.execute("PRAGMA table_info(sales)")}:
+        if "coupon_code" not in columns(c, 'sales'):
             c.execute("ALTER TABLE sales ADD COLUMN coupon_code TEXT NOT NULL DEFAULT ''")
         from .presence import SCHEMA as PRESENCE_SCHEMA
         for statement in PRESENCE_SCHEMA.split(";"):
@@ -100,35 +196,35 @@ def initialize():
         from .promotions import SCHEMA as PROMOTION_SCHEMA
         for statement in PROMOTION_SCHEMA.split(";"):
             if statement.strip(): c.execute(statement)
-        if 'mobile' not in {r[1] for r in c.execute('PRAGMA table_info(sessions)')}:
+        if 'mobile' not in columns(c, 'sessions'):
             c.execute('ALTER TABLE sessions ADD COLUMN mobile INTEGER NOT NULL DEFAULT 0')
-        if 'mobile_only' not in {r[1] for r in c.execute('PRAGMA table_info(terminals)')}:
+        if 'mobile_only' not in columns(c, 'terminals'):
             c.execute('ALTER TABLE terminals ADD COLUMN mobile_only INTEGER NOT NULL DEFAULT 0')
-        if "active" not in {r[1] for r in c.execute("PRAGMA table_info(products)")}:
+        if "active" not in columns(c, 'products'):
             c.execute("ALTER TABLE products ADD COLUMN active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1))")
-        if "installments" not in {r[1] for r in c.execute("PRAGMA table_info(payments)")}:
+        if "installments" not in columns(c, 'payments'):
             c.execute("ALTER TABLE payments ADD COLUMN installments INTEGER NOT NULL DEFAULT 1 CHECK(installments BETWEEN 1 AND 12)")
-        if 'verified_register' not in {r[1] for r in c.execute('PRAGMA table_info(sessions)')}:
+        if 'verified_register' not in columns(c, 'sessions'):
             c.execute('ALTER TABLE sessions ADD COLUMN verified_register INTEGER REFERENCES registers(id)')
-        if 'cpf' not in {r[1] for r in c.execute('PRAGMA table_info(customers)')}:
+        if 'cpf' not in columns(c, 'customers'):
             c.execute('ALTER TABLE customers ADD COLUMN cpf TEXT')
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS customer_cpf_unique ON customers(cpf) WHERE cpf IS NOT NULL")
-        c.execute("INSERT OR IGNORE INTO settings VALUES ('export_account',?)",('FEPI-PDV-'+secrets.token_hex(8),))
-        if 'customer_id' not in {r[1] for r in c.execute('PRAGMA table_info(sales)')}:
+        c.execute("INSERT INTO settings VALUES ('export_account',?) ON CONFLICT(key) DO NOTHING",('FEPI-PDV-'+secrets.token_hex(8),))
+        if 'customer_id' not in columns(c, 'sales'):
             c.execute('ALTER TABLE sales ADD COLUMN customer_id INTEGER REFERENCES customers(id)')
-        if 'seller_id' not in {r[1] for r in c.execute('PRAGMA table_info(sales)')}:
+        if 'seller_id' not in columns(c, 'sales'):
             c.execute('ALTER TABLE sales ADD COLUMN seller_id INTEGER REFERENCES users(id)')
-        if 'stock_audited' not in {r[1] for r in c.execute('PRAGMA table_info(sales)')}:
+        if 'stock_audited' not in columns(c, 'sales'):
             c.execute('ALTER TABLE sales ADD COLUMN stock_audited INTEGER NOT NULL DEFAULT 0 CHECK(stock_audited IN (0,1))')
         for table, fields in [('users',[('full_name','TEXT'),('cpf','TEXT')]),('sales',[('seller_name_snapshot','TEXT'),('operator_name_snapshot','TEXT'),('seller_cpf_masked','TEXT'),('operator_cpf_masked','TEXT'),('customer_cpf_masked','TEXT'),('customer_name_snapshot','TEXT')])]:
-            cols={r[1] for r in c.execute(f'PRAGMA table_info({table})')}
+            cols=columns(c, table)
             for name,kind in fields:
                 if name not in cols:c.execute(f'ALTER TABLE {table} ADD COLUMN {name} {kind}')
-        columns={r[1] for r in c.execute('PRAGMA table_info(registers)')}
+        register_columns=columns(c, 'registers')
         for name,kind in [('previous_id','INTEGER REFERENCES registers(id)'),('opening_reference','INTEGER'),('opening_reason','TEXT'),('closing_expected','INTEGER'),('closing_reason','TEXT')]:
-            if name not in columns: c.execute(f'ALTER TABLE registers ADD COLUMN {name} {kind}')
+            if name not in register_columns: c.execute(f'ALTER TABLE registers ADD COLUMN {name} {kind}')
         for name, permissions in ROLES.items():
-            c.execute('INSERT OR IGNORE INTO roles VALUES (?,?)',(name,json.dumps(permissions)))
+            c.execute('INSERT INTO roles VALUES (?,?) ON CONFLICT(name) DO NOTHING',(name,json.dumps(permissions)))
         c.execute("UPDATE roles SET permissions=? WHERE name='Administrador'",(json.dumps(PERMISSIONS),))
         if not c.execute('SELECT 1 FROM users LIMIT 1').fetchone():
             password_file = os.environ.get('PDV_ADMIN_PASSWORD_FILE')
@@ -142,7 +238,7 @@ def initialize():
         if mode not in ('demo','contingencia'): raise RuntimeError('PDV_MODE inválido')
         existing = c.execute("SELECT value FROM settings WHERE key='mode'").fetchone()
         if existing and existing['value']!=mode: raise RuntimeError('Use outro banco para mudar de modo.')
-        c.execute("INSERT OR IGNORE INTO settings VALUES ('mode',?)",(mode,))
+        c.execute("INSERT INTO settings VALUES ('mode',?) ON CONFLICT(key) DO NOTHING",(mode,))
         from .seed import load as load_initial_catalog
         load_initial_catalog(c)
         if mode=='demo' and not c.execute('SELECT 1 FROM products LIMIT 1').fetchone() and not c.execute("SELECT 1 FROM settings WHERE key='stock_ledger_initialized'").fetchone():

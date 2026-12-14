@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS erp_stock_checks(id INTEGER PRIMARY KEY, reference TE
 '''
 LOCK=threading.RLock()
 def enqueue(c,kind,ref):
-    c.execute('INSERT OR IGNORE INTO durability_jobs(kind,ref) VALUES (?,?)',(kind,str(ref)))
+    c.execute('INSERT INTO durability_jobs(kind,ref) VALUES (?,?) ON CONFLICT(kind,ref) DO NOTHING',(kind,str(ref)))
 def root():return db.DB.parent/'recovery'
 def sha(path):
     with path.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
@@ -209,7 +209,7 @@ def health():
     with connection() as c:
         last=c.execute('SELECT * FROM erp_stock_checks ORDER BY id DESC LIMIT 1').fetchone()
         close=c.execute("SELECT d.*,r.closed AS closed_at FROM durability_jobs d JOIN registers r ON CAST(d.ref AS INTEGER)=r.id WHERE d.kind='close' ORDER BY r.closed DESC,r.id DESC LIMIT 1").fetchone()
-        last_backup=c.execute("SELECT * FROM durability_jobs WHERE state='done' ORDER BY completed DESC,rowid DESC LIMIT 1").fetchone()
+        last_backup=c.execute("SELECT * FROM durability_jobs WHERE state='done' ORDER BY completed DESC,kind,ref LIMIT 1").fetchone()
         copy_pending=c.execute("SELECT COUNT(*) FROM durability_jobs WHERE kind='close' AND drive_state IN ('pending','copy_pending','not_configured')").fetchone()[0]
         replica_pending=c.execute("SELECT COUNT(*) FROM durability_jobs WHERE backup_drive_state IN ('pending','copy_pending','copy_conflict','key_in_drive_rejected')").fetchone()[0]
         pending=c.execute("SELECT COUNT(*) FROM outbox WHERE status='pending_manual'").fetchone()[0]

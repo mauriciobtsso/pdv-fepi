@@ -53,7 +53,7 @@ def open_register(data,u):
         if c.execute('SELECT 1 FROM registers WHERE closed IS NULL AND (terminal_code=? OR user_id=?)',(terminal,u['id'])).fetchone():fail('Já existe caixa aberto neste PDV ou para este operador.')
         p=previous(c,terminal); baseline=p['counted'] if p else None
         diff=discrepancy(data.amount,baseline,data.reason)
-        rid=c.execute('INSERT INTO registers(user_id,opening,previous_id,opening_reference,opening_reason,terminal_code,terminal_name,event_name,event_discount_bps,opening_ip,terminal_mac) VALUES (?,?,?,?,?,?,?,?,?,?,?)',(u['id'],data.amount,p['id'] if p else None,baseline,data.reason.strip(),terminal,t['name'],t['event'],t['discount_bps'],u.get('device_ip'),t['mac'])).lastrowid
+        rid=c.execute('INSERT INTO registers(user_id,opening,previous_id,opening_reference,opening_reason,terminal_code,terminal_name,event_name,event_discount_bps,opening_ip,terminal_mac) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id',(u['id'],data.amount,p['id'] if p else None,baseline,data.reason.strip(),terminal,t['name'],t['event'],t['discount_bps'],u.get('device_ip'),t['mac'])).fetchone()[0]
         verify_session(c,u,rid)
         audit(c,u['id'],'cash_open',{'register_id':rid,'amount':data.amount,'previous_id':p['id'] if p else None,'reference':baseline,'difference':diff if p else None,'reason':data.reason.strip()})
     return context(u['id'],u.get('terminal_code','SEDE-01'))['current']
@@ -78,7 +78,7 @@ def recount(data,u):
         r=active(c,u['id'])
         if not r or r['terminal_code']!=u.get('terminal_code','SEDE-01'): fail('Caixa não está aberto neste PDV')
         expected=totals(c,r)['expected']; diff=discrepancy(data.amount,expected,data.reason)
-        rid=c.execute('INSERT INTO cash_counts(register_id,user_id,expected,counted,reason) VALUES (?,?,?,?,?)',(r['id'],u['id'],expected,data.amount,data.reason.strip())).lastrowid
+        rid=c.execute('INSERT INTO cash_counts(register_id,user_id,expected,counted,reason) VALUES (?,?,?,?,?) RETURNING id',(r['id'],u['id'],expected,data.amount,data.reason.strip())).fetchone()[0]
         verify_session(c,u,r['id'])
         audit(c,u['id'],'cash_recount',{'count_id':rid,'register_id':r['id'],'expected':expected,'counted':data.amount,'difference':diff,'reason':data.reason.strip()})
         return {'difference':diff,'expected':expected,'counted':data.amount}
@@ -103,7 +103,7 @@ def move(data,u):
 def movements(u):
     with connection() as c:
         r=active(c,u['id'])
-        return [dict(x) for x in c.execute('SELECT m.*,u.username FROM cash_movements m JOIN users u ON u.id=m.user_id WHERE m.register_id=? ORDER BY m.created DESC,m.rowid DESC',(r['id'],))] if r and r['terminal_code']==u.get('terminal_code','SEDE-01') else []
+        return [dict(x) for x in c.execute('SELECT m.*,u.username FROM cash_movements m JOIN users u ON u.id=m.user_id WHERE m.register_id=? ORDER BY m.created DESC,m.id DESC',(r['id'],))] if r and r['terminal_code']==u.get('terminal_code','SEDE-01') else []
 
 
 def run_audit():
@@ -166,5 +166,5 @@ def audit_status(include_details=False):
 def history():
     with connection() as c:
         registers=[dict(r)|totals(c,r) for r in c.execute('SELECT r.*,u.username FROM registers r JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 100')]
-        moves=[dict(r) for r in c.execute('SELECT m.*,u.username FROM cash_movements m JOIN users u ON u.id=m.user_id ORDER BY m.created DESC,m.rowid DESC LIMIT 200')]
+        moves=[dict(r) for r in c.execute('SELECT m.*,u.username FROM cash_movements m JOIN users u ON u.id=m.user_id ORDER BY m.created DESC,m.id DESC LIMIT 200')]
         return {'registers':registers,'movements':moves}

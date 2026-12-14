@@ -8,12 +8,15 @@ Aplicação de ponto de venda e gestão da Livraria Ramiro Gama, da Federação 
 - Backend: FastAPI + Uvicorn
 - Container: Docker
 - Banco local atual: SQLite para desenvolvimento/homologação
+- Banco cloud: PostgreSQL por `DATABASE_URL`
 
 ## Aviso de publicação
 
 Este repositório público contém apenas código e dados demonstrativos. O banco SQLite, snapshots do MarketUP, clientes, vendas, custos, DRE, credenciais e arquivos de operação não fazem parte do repositório.
 
-A imagem Docker atual foi preparada para o modo local SQLite. Antes de usar Neon/PostgreSQL no Render, é necessário concluir a migração da camada de persistência: conexão por `DATABASE_URL`, schema/migrações PostgreSQL, substituição das operações específicas de SQLite e revisão dos backups/rotinas de integridade. Não use este estado como produção.
+A imagem Docker usa SQLite quando `DATABASE_URL` não existe. Quando `DATABASE_URL` existe, o backend seleciona PostgreSQL. A migração da camada de persistência ainda está em andamento. Não use este estado como produção.
+
+O endpoint de verificação é `/health`. Ele retorna apenas o estado do serviço.
 
 ## Desenvolvimento local
 

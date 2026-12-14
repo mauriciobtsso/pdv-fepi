@@ -1,0 +1,259 @@
+# Histórico e funções — PDV FEPI
+
+## Regra obrigatória para a IA
+
+A IA deve ler este ficheiro no início de cada sessão. A IA deve atualizar o ambiente antes de alterar o projeto. Para isso, deve ler `REQUIREMENTS` e todos os manifestos de tecnologia usados no projeto. Deve instalar ou atualizar as dependências declaradas, sem atualizar ferramentas globais sem autorização explícita. Deve registar neste ficheiro cada pedido, ação executada, erro, falha, solução, teste e risco pendente.
+
+A IA deve usar frases curtas. Deve usar palavras simples. Deve usar voz ativa. Deve manter os termos consistentes. Em português, esta regra adapta os princípios da técnica ASD-STE100. Esta regra não declara conformidade formal com as regras de inglês técnico.
+
+A IA não deve expor senhas, tokens, chaves, connection strings, dados pessoais, dados comerciais ou ficheiros privados. A IA não deve apagar, resetar, recriar ou substituir o banco Neon sem confirmação explícita. A IA não deve publicar em produção enquanto login, banco, venda, estoque, caixa, persistência após reinício e layout responsivo não estiverem validados.
+
+## 2026-12-14 — Preparação inicial
+
+### Pedido recebido
+
+Preparar, migrar, publicar e modernizar o PDV/ERP da Livraria Ramiro Gama da FEPI. O destino previsto é PostgreSQL persistente no Neon, com publicação no Render. O anexo exige diagnóstico, testes, segurança, responsividade e registo completo das ações.
+
+### Ações executadas
+
+- Li o anexo recebido.
+- Clonei `mauriciobtsso/pdv-fepi` para `/home/ubuntu/projects/pdv-fepi`.
+- Confirmei a branch inicial `main` e os dois commits existentes.
+- Criei a branch de trabalho `chore/preparacao-neon-render`.
+- Confirmei as tecnologias declaradas: Python, FastAPI, Uvicorn, React 19, Vite, JavaScript, Docker e SQLite.
+- Criei `backend/.venv`.
+- Instalei as dependências de `backend/requirements.txt`.
+- Instalei as dependências de `frontend/package-lock.json` com `npm ci`.
+- Verifiquei as versões locais de Python, Node.js e npm.
+
+### Estado encontrado
+
+- Python disponível: 3.12.3.
+- Node.js disponível: 22.23.4.
+- npm disponível: 10.9.9.
+- Docker não está disponível nesta sessão.
+- Backend: FastAPI com Uvicorn.
+- Frontend: React 19 com Vite.
+- Banco: SQLite.
+- PostgreSQL: não implementado.
+- `DATABASE_URL`: não implementada.
+- Render: não há configuração no repositório.
+- Neon: não foi consultado nesta etapa.
+- Testes: há testes Python com pytest e testes JavaScript do frontend.
+- O `.gitignore` exclui bancos SQLite, backups, exportações, credenciais e ficheiros sensíveis.
+
+### Riscos e falhas
+
+- A migração para PostgreSQL ainda não começou.
+- O `Dockerfile` usa SQLite como banco principal.
+- O código contém operações específicas de SQLite, como `rowid`, `lastrowid`, `last_insert_rowid`, `PRAGMA`, `BEGIN IMMEDIATE`, `INSERT OR IGNORE` e `INSERT OR REPLACE`.
+- Não é seguro publicar o estado atual como produção.
+- Não foi possível validar o build Docker porque o executável `docker` não está instalado.
+
+### Solução aplicada
+
+- Mantive a branch `main` sem alterações.
+- Separei o trabalho numa branch própria.
+- Instalei as dependências do projeto em ambiente local isolado para permitir os testes.
+- Não alterei o Neon, o Render ou dados de produção.
+
+### Próximo passo
+
+Completar o diagnóstico do código e apresentar o diagnóstico resumido antes de implementar a migração PostgreSQL, conforme o anexo.
+
+## 2026-12-14 — Diagnóstico inicial e validação local
+
+### Pedido executado
+
+Inspecionar o repositório, confirmar a tecnologia atual, validar testes e verificar os recursos conectados antes da migração.
+
+### Diagnóstico resumido
+
+- Branch de trabalho: `chore/preparacao-neon-render`.
+- Branch original: `main`.
+- Commits existentes: `ebe2561` e `eada1ec`.
+- Backend: FastAPI, Uvicorn, Pydantic e SQL direto com SQLite.
+- Frontend: React 19, Vite, JavaScript/JSX e ZXing.
+- Persistência atual: SQLite local, com `PDV_DB`.
+- Docker: imagem multiestágio Node + Python. A imagem ainda usa SQLite.
+- Render: nenhum serviço existe no workspace autorizado.
+- Neon: o projeto `pdv-fepi` existe. A região é `aws-sa-east-1`.
+- Neon: a branch `production` está pronta, é a branch padrão e tem proteção. Ela deve ser preservada.
+- Base e tabelas Neon: aguardam a consulta de leitura desta fase.
+- PostgreSQL no código: não existe adaptação.
+- `DATABASE_URL`: não existe no código.
+- Rotas: autenticação, utilizadores, produtos, importação MarketUP, clientes, vendas, pagamentos, estoque, caixa, auditoria, exportação, backup, recuperação, consignação, lucro, recebíveis, presença e terminais.
+- Tabelas esperadas: utilizadores, papéis, sessões, produtos, vendas, linhas, pagamentos, caixa, movimentos de estoque, auditoria, clientes, MarketUP, consignação, lucro, recebíveis, terminais, presença, recuperação, backups e configurações.
+- Dados privados possíveis: senhas cifradas, CPF, telefone, e-mail, clientes, vendas, custos, relatórios e referências MarketUP.
+
+### Testes executados
+
+- `python -m pytest -q` na raiz: falhou por não encontrar o pacote `pdv`. Causa: o projeto exige execução na pasta `backend` ou configuração de `PYTHONPATH`.
+- `cd backend && ../backend/.venv/bin/python -m pytest -q`: passou. Resultado: 89 aprovados, 2 ignorados e 1 aviso de depreciação.
+- `npm --prefix frontend run build`: passou. Resultado: build Vite concluído.
+- `git diff --check`: ainda pendente após as alterações de migração.
+- Build Docker: pendente. O executável Docker não está disponível.
+
+### Recursos conectados
+
+- Neon: projeto `pdv-fepi` encontrado.
+- Render: workspace autorizado encontrado. Não há serviços listados.
+- Não alterei dados, branches ou configurações do Neon.
+- Não alterei serviços ou configurações do Render.
+
+### Problemas encontrados
+
+1. O backend depende de SQLite.
+2. O `Dockerfile` define `PDV_DB=/data/pdv.sqlite3`.
+3. Há SQL específico de SQLite em vários módulos.
+4. O teste na raiz não funciona sem o diretório correto.
+5. O frontend usa uma dependência que pede Node 24. A sessão usa Node 22. O build passou, mas o aviso permanece.
+6. O projeto não possui serviço Render criado.
+7. O projeto não possui configuração de deploy para Render.
+
+### Riscos pendentes
+
+- Não iniciar migração estrutural na branch `production` do Neon sem backup e confirmação dos dados.
+- Não criar o serviço Render antes de existir um backend compatível com PostgreSQL.
+- Não publicar o projeto atual.
+
+## 2026-12-14 — Confirmação da base Neon
+
+### Resultado
+
+- Projeto confirmado: `pdv-fepi`.
+- Região confirmada: `aws-sa-east-1`.
+- Branch confirmada: `production`.
+- Estado da branch: pronta.
+- Base confirmada: `neondb`.
+- Schema confirmado: `public`.
+- A branch contém tabelas, sequências, índices e uma view de consignação.
+- A branch não foi alterada.
+
+### Falha corrigida no registo
+
+O primeiro registo dizia que a consulta de base estava pendente. A consulta terminou depois. O resultado correto é `neondb`, com tabelas existentes. Este histórico foi atualizado para refletir o resultado confirmado.
+
+### Risco
+
+A existência de tabelas não prova que o esquema é compatível com o código atual. É necessário comparar colunas, tipos, constraints, índices e dados antes de usar a base.
+
+## 2026-12-14 — Primeira camada local PostgreSQL
+
+### Alterações
+
+- Adicionei `psycopg[binary]` ao `backend/requirements.txt`.
+- Adicionei a leitura de `DATABASE_URL` em `backend/pdv/db.py`.
+- Mantive SQLite quando `DATABASE_URL` não está definida.
+- Adicionei um cursor de compatibilidade para placeholders `?`, leitura por nome e operações simples de inserção.
+- Evitei executar o DDL específico de SQLite quando o modo PostgreSQL está ativo.
+
+### Validação
+
+- A sintaxe Python passou.
+- `git diff --check` passou.
+- O driver PostgreSQL foi instalado no ambiente virtual.
+- O resultado completo do pytest e do build frontend está nos logs temporários da sessão e será registado após a leitura.
+
+### Limites conhecidos
+
+- A migração ainda é parcial.
+- Permanecem `rowid`, `last_insert_rowid`, `lastrowid`, `PRAGMA` e outras operações específicas de SQLite em módulos de negócio.
+- Ainda não testei uma conexão real com o Neon. Não existe `DATABASE_URL` disponível nesta sessão, e nenhuma connection string foi exposta ou gravada.
+- Não escrevi no Neon.
+- Não criei nem publiquei serviço no Render.
+
+### Resultado confirmado após a alteração
+
+- Instalação das dependências: passou.
+- `cd backend && ../backend/.venv/bin/python -m pytest -q`: passou. Resultado: 89 aprovados, 2 ignorados e 1 aviso de depreciação.
+- `npm --prefix frontend run build`: passou.
+- Build Vite: 290 módulos transformados.
+- `python -m compileall -q backend/pdv`: passou.
+- `git diff --check`: passou.
+
+### Interpretação
+
+Os testes locais SQLite continuam estáveis. Isto não prova que o PostgreSQL está pronto. A execução real contra o Neon continua pendente porque a sessão não recebeu uma `DATABASE_URL` utilizável. Não foi exibida nem gravada qualquer credencial.
+
+## 2026-12-14 — Fecho da etapa executada
+
+### Alterações finais
+
+- Adicionei o endpoint `GET /health`.
+- Ajustei o `Dockerfile` para escutar `PORT` quando o Render fornecer essa variável. O padrão local continua a ser `8000`.
+- Documentei `DATABASE_URL` e `/health` no README.
+- Adicionei testes unitários para a conversão inicial de SQL PostgreSQL.
+
+### Testes finais
+
+- `python -m compileall -q backend/pdv backend/tests`: passou.
+- `cd backend && ../backend/.venv/bin/python -m pytest -q`: passou. Resultado: 93 aprovados, 2 ignorados e 1 aviso de depreciação.
+- `npm --prefix frontend run build`: passou.
+- Vite transformou 290 módulos.
+- `git diff --check`: passou.
+
+### Estado de publicação
+
+- Neon: não alterado.
+- Neon `production`: preservado.
+- Neon `neondb`: apenas consultado em leitura.
+- Render: não alterado.
+- Render: não existe serviço no workspace autorizado.
+- URL pública: não existe nesta etapa.
+- Docker: não validado porque o executável não está instalado na sessão.
+
+### Estado de prontidão
+
+O projeto não está pronto para produção. A camada PostgreSQL ainda é parcial. Ainda há SQL específico de SQLite em módulos de negócio. Não validei login, vendas, estoque, caixa, recuperação após erro, concorrência e reinício contra o Neon. Não publiquei a aplicação.
+
+### Próximo passo recomendado
+
+Concluir a conversão de `rowid`, `last_insert_rowid`, `lastrowid`, `INSERT OR REPLACE`, `PRAGMA` e transações SQLite. Depois, validar todos os fluxos numa branch Neon de homologação com backup confirmado. Só depois criar o Web Service no workspace Render autorizado.
+
+## 2026-12-14 — Conversão PostgreSQL e homologação Neon
+
+### Pedido executado
+
+Converter as ocorrências SQLite do código cloud, criar uma branch Neon de homologação, executar testes e preparar staging no Render.
+
+### Ações executadas
+
+- Substituí `rowid` por IDs explícitos nas tabelas com chave própria.
+- Substituí `last_insert_rowid()` e `lastrowid` por `INSERT ... RETURNING id`.
+- Fiz `stock.record` devolver o ID criado com `RETURNING id`.
+- Substituí `INSERT OR IGNORE` e `INSERT OR REPLACE` por `ON CONFLICT`.
+- Substituí as verificações cloud com `PRAGMA table_info` por `information_schema` no PostgreSQL. Mantive o acesso PRAGMA apenas dentro do modo SQLite local.
+- Mantive backups, restauração e validação de ficheiros SQLite nos módulos locais.
+- Adicionei ordenação de pagamentos por `payments.id` no PostgreSQL e por `rowid` apenas no SQLite local.
+- Criei a branch Neon `homologacao-pdv-fepi` a partir da branch `production`.
+- Confirmei a base `neondb`, as tabelas e a cópia isolada de dados.
+- Executei quatro testes de compatibilidade PostgreSQL contra a branch Neon.
+- Executei um smoke test da aplicação contra a branch Neon. O endpoint `/health` devolveu `200 ok`.
+- Confirmei o workspace Render autorizado. Não havia serviços.
+
+### Erros e soluções
+
+- A criação inicial da branch Neon falhou porque a conta não permite alterar o intervalo de suspensão. Repeti a criação sem esse parâmetro. A branch foi criada com sucesso.
+- A primeira suite local falhou por falta de `PYTHONPATH`. Reexecutei a suite a partir de `backend` com `PYTHONPATH=.`.
+- A conversão inicial causou uma colisão entre a função `columns` e uma variável local. Renomeei a variável para `register_columns`.
+- A ordenação inicial usou `payments.id` no SQLite local, onde a tabela histórica não tem essa coluna. Criei `payment_order` por backend e corrigi a consulta sem alias.
+- A suite completa passou após as correções.
+
+### Testes
+
+- Backend local: `93 passed, 2 skipped, 1 warning`.
+- Testes críticos locais: `24 passed, 1 warning`.
+- Frontend: build Vite aprovado.
+- PostgreSQL/Neon: `4 passed` em `test_postgres_compat.py`.
+- Smoke Neon: `/health` devolveu HTTP 200 e estado `ok`.
+- `compileall`: aprovado.
+- `git diff --check`: aprovado.
+
+### Estado e riscos
+
+- A branch Neon `production` não foi alterada.
+- A branch de homologação contém uma cópia isolada dos dados existentes. Os testes de integração escritos para SQLite não foram executados em massa contra a branch Neon para evitar misturar dados de teste com os dados copiados.
+- O login, a venda real, a persistência após reinício e a responsividade ainda precisam de validação E2E no staging.
+- O Docker não foi validado localmente porque não está instalado.
+- O serviço Render ainda não foi criado.

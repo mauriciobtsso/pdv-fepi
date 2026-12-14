@@ -293,7 +293,7 @@ def retry():
         if not mode or mode[0] != 'contingencia':
             return
         jobs = [dict(r) for r in conn.execute("""SELECT * FROM drive_deliveries
-            WHERE state IN ('queued','retry') AND retry_at<=? ORDER BY retry_at,rowid LIMIT 3""",(time.time(),))]
+            WHERE state IN ('queued','retry') AND retry_at<=? ORDER BY retry_at,name LIMIT 3""",(time.time(),))]
     if not jobs:
         return
     try:
@@ -320,6 +320,6 @@ def status():
     with connection() as conn:
         totals = dict(conn.execute('SELECT state,count(*) FROM drive_deliveries GROUP BY state'))
         files = [dict(r) for r in conn.execute("""SELECT name,kind,checksum,size,closing_id,
-            state,reason,remote_id,confirmed_at FROM drive_deliveries ORDER BY rowid DESC LIMIT 18""")]
+            state,reason,remote_id,confirmed_at FROM drive_deliveries ORDER BY confirmed_at DESC,name DESC LIMIT 18""")]
     return {'configured':configured(),'counts':totals,'files':files}
 
