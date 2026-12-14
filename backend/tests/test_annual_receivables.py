@@ -51,9 +51,3 @@ def test_receivables_and_closing(client):
     client.post('/api/users',json={'username':'operador','password':'Oper9!test','role':'Operador'})
     token=client.post('/api/login',json={'username':'operador','password':'Oper9!test'}).json()['token']
     assert client.get(f'/api/profit/receivables/{rid}',headers={'Authorization':'Bearer '+token}).status_code==403
-
-def test_seed_real_and_pdf():
-    from pathlib import Path
-    from pdv.annual import categories
-    b=Basis.model_validate_json((Path(__file__).parents[1]/'pdv/data/dre_2025.json').read_text());assert b.amount==6745448 and b.volumes==4320
-    assert categories()['9788583530077'].lower().startswith('livro')

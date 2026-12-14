@@ -27,17 +27,3 @@ def test_unknown_and_access(client):
     assert client.get('/api/profit/config').status_code==403
     assert client.get('/api/profit/sales/'+sale()['id']).status_code==403
     assert client.get('/api/profit/products?q=DEMO').status_code==403
-
-def test_boa_nova_migration(tmp_path,monkeypatch):
-    monkeypatch.setattr(db,'DB',tmp_path/'real.sqlite3');monkeypatch.setattr(main,'DB',tmp_path/'real.sqlite3');monkeypatch.setenv('PDV_ADMIN_PASSWORD','Test9!admin');monkeypatch.setenv('PDV_MODE','contingencia');monkeypatch.setenv('PDV_INITIAL_CATALOG','1')
-    with TestClient(main.app) as c:
-        c.headers['Authorization']='Bearer '+c.post('/api/login',json={'username':'admin','password':'Test9!admin'}).json()['token']
-        assert c.get('/api/profit/migration').json()['updated']==305
-        a=c.get('/api/profit/products?q=9788579430480').json()[0];assert a['fiscal_mills']==42965 and a['unit_cost']==4297
-        p=next(x for x in c.get('/api/products').json() if x['sku']==a['sku']);assert p['price']==7886 and p['stock']==4
-        c.post('/api/customers',json={'name':'Teste'});c.post('/api/cash/open',json={'amount':0})
-        assert c.post('/api/sales',json={'id':'test_fiscal_precision','customer_id':1,'seller_id':1,'lines':[{'sku':a['sku'],'quantity':2}],'payments':[{'method':'pix','amount':15772}]}).status_code==200
-        assert c.get('/api/profit/sales/test_fiscal_precision').json()['profit']['totals']['cost']==8593
-        db.initialize()
-        assert c.get('/api/profit/migration').json()['updated']==305
-        assert next(x for x in c.get('/api/products').json() if x['sku']==a['sku'])['stock']==2

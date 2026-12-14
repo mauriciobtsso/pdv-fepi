@@ -73,7 +73,8 @@ def test_stale_automatic_discount_requires_requote_even_admin(client):
     assert client.post('/api/sales',json=data).status_code==200
 
 def test_duplicate_desktop_lock(tmp_path):
-    import sys
+    import pytest,sys
+    pytest.importorskip('tkinter')
     from pathlib import Path
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'distribution'))
     from desktop import acquire_lock
@@ -91,6 +92,7 @@ def test_current_desktop_requires_registered_device(client,monkeypatch):
 
 def test_remote_launcher_requires_https():
     import pytest,sys
+    pytest.importorskip('tkinter')
     from pathlib import Path
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'distribution'))
     from desktop import validate_remote_url

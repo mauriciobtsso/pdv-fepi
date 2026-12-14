@@ -62,22 +62,3 @@ def test_financial_redundancy(client):
         for field in ['cost','fee','discount','result','price_variation']:
             changed=deepcopy(p);changed['items'][0][field]+=1
             assert not verify_financial(c,payload['id'],changed)
-
-
-def test_real_catalog_dre_and_fiscal_result(tmp_path,monkeypatch):
-    from pdv import main
-    from fastapi.testclient import TestClient
-    from pdv import annual
-    from datetime import date
-    monkeypatch.setattr(annual,'today',lambda:date(2026,12,14))
-    monkeypatch.setattr(db,'DB',tmp_path/'real.sqlite3');monkeypatch.setattr(main,'DB',db.DB)
-    monkeypatch.setenv('PDV_MODE','contingencia');monkeypatch.setenv('PDV_INITIAL_CATALOG','1');monkeypatch.setenv('PDV_ADMIN_PASSWORD','A1!abc')
-    with TestClient(main.app) as c:
-        token=c.post('/api/login',json={'username':'admin','password':'A1!abc'}).json()['token'];c.headers['Authorization']='Bearer '+token
-        c.post('/api/customers',json={'name':'Cliente teste'});c.post('/api/cash/open',json={'amount':0})
-        payload={'id':'real_dre_test_123456','customer_id':1,'seller_id':1,'lines':[{'sku':'9788579430480','quantity':1}],'payments':[{'method':'pix','amount':7886}]}
-        assert c.post('/api/sales',json=payload).status_code==200
-        p=c.get('/api/profit/sales/'+payload['id']).json()['profit'];r=p['items'][0]
-        assert (r['fiscal_mills'],r['cost'],r['fee'],r['overhead'],r['result'])==(42965,4297,78,1561,1950)
-        assert p['config']['annual_basis']['exercise']==2025
-        assert p['payments'][0]['rate_status']=='estimated'

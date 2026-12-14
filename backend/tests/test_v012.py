@@ -27,7 +27,7 @@ def test_recovery_generic_and_expiry(client,monkeypatch):
     assert client.post('/api/recovery/reset',json={'username':'admin','code':sent[0],'password':'New9!pass'}).status_code==400
 
 def test_product_metadata(client):
-    assert metadata('9788583530077','9788583530077')['publisher']=='BOA NOVA'
+    assert metadata('DEMO-01','DEMO-01')['publisher']=='Editora demonstrativa'
     assert metadata('unknown','')['category']=='Sem categoria'
     assert all('publisher' in p and 'category' in p for p in client.get('/api/products').json())
 

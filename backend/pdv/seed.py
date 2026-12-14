@@ -14,6 +14,8 @@ def load(c):
     if c.execute("SELECT value FROM settings WHERE key='mode'").fetchone()[0]!='contingencia':
         raise RuntimeError('Use banco separado em modo contingencia para o acervo real.')
     path=Path(__file__).parent/'data'/'marketup_snapshot.json'
+    if not path.exists():
+        raise RuntimeError('Snapshot comercial não está incluído nesta distribuição pública. Importe um arquivo privado localmente antes da carga inicial.')
     raw=path.read_bytes(); doc=json.loads(raw); data=doc['records']; summary=doc['summary']
     if len(data)!=summary['rows'] or sum(p['quantity'] for p in data)!=summary['quantity_net'] or sum(p['sale_total_cents'] for p in data)!=summary['sale_total_cents']:
         raise RuntimeError('Acervo inicial inconsistente')
