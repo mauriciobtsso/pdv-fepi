@@ -534,3 +534,57 @@ A sessão guardada vale por separador do navegador. Ao fechar o separador, o usu
 O botão "Continuar" depende da sessão ainda válida. O sistema mantém a sessão viva enquanto mostra a pergunta.
 
 Nenhum dado do Neon foi alterado.
+
+## 2026-12-14 — Login centrado e legível nos dois temas
+
+### Pedido
+
+Melhorar a tela de login. Centralizar as informações. Usar estilo profissional, com espaçamento correto e letras pequenas e elegantes. Mostrar o logotipo e o nome da livraria. Manter usuário e senha, com a senha sempre oculta. Corrigir as cores do texto quando o tema muda para azul, porque o texto digitado não era visível. Manter "onde estou atendendo" e a opção de trocar. Manter a ajuda, com os formulários de senha e de cadastro menores e mais elegantes. Publicar no GitHub sem esperar o Render.
+
+### Diagnóstico
+
+No tema azul, o cartão de login ficava azul-escuro. Os campos ficavam brancos, mas o texto usava a cor clara do tema. O texto digitado ficava quase invisível. O mesmo ocorria com os títulos e os rótulos dentro do cartão.
+
+O mesmo erro existia nos outros campos da aplicação, porque a folha global pinta os campos de branco e o tema azul define o texto como claro.
+
+### Ações executadas
+
+- Refiz `frontend/src/login.jsx` com um único cartão centrado.
+- Coloquei o logotipo e o nome da livraria no topo, em coluna e centrados.
+- Usei o título "Entrar no PDV" com uma linha curta de apoio.
+- Diminuí os títulos, os rótulos e os textos auxiliares.
+- Deixei os campos com 46 px de altura e texto de 0,95 rem.
+- Mantive a senha com `type="password"`, sempre oculta.
+- Separei as cores do login em variáveis: `--login-ink`, `--login-muted`, `--login-line` e `--login-field-ink`.
+- Os campos ficam sempre brancos, com texto escuro, nos dois temas.
+- Criei uma regra global para os campos brancos: `input, select, textarea { color: #16283c }`.
+- Coloquei "Onde estou atendendo: PDV SEDE-01" numa linha própria, com o link "Trocar".
+- O campo do código do PDV só aparece quando o utilizador clica em "Trocar".
+- O valor do PDV vai num campo oculto dentro do formulário.
+- Transformei "Precisa de ajuda?" num acordeão com duas caixas: "Esqueci minha senha" e "Cadastrar operador de PDV".
+- Dividi a recuperação de senha em dois passos: "1. Peça o código" e "2. Use o código".
+- Encurtei o texto do cadastro de operador.
+- Os botões da ajuda ficaram brancos, com texto escuro e largura natural.
+- Os painéis "Você já está conectado" e "Este PDV já está aberto" usam o mesmo formato.
+- Removi o import não utilizado de `RecoverPassword` em `main.jsx`.
+
+### Testes executados
+
+- Testes do frontend: 9 aprovados.
+- Build Vite: aprovado.
+- Teste visual no tema claro: cartão centrado, campos legíveis e troca de PDV.
+- Teste visual no tema azul: texto digitado escuro sobre campo branco, rótulos claros e botão teal.
+- Teste visual da ajuda: caixas compactas, dois passos na senha e botões brancos.
+- Medição das cores no tema claro: título `#102b4a`, rótulos `#55687b`, texto do campo `#16283c` e cartão `#ffffff`.
+
+### Erros encontrados e soluções
+
+O navegador mostrou o pacote antigo depois do build. Usei um parâmetro na URL para forçar a leitura do novo pacote.
+
+O primeiro cartão de ajuda tinha os botões com largura total e fundo azul-claro. Ajustei a largura e usei fundo branco com texto escuro.
+
+### Riscos
+
+A regra global de cor dos campos parte do princípio de que todos os campos têm fundo branco. Se um campo futuro tiver fundo escuro, precisa de uma regra própria.
+
+O Render não foi verificado nesta etapa, conforme o pedido.

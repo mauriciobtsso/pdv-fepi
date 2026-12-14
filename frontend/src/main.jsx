@@ -6,7 +6,7 @@ import {ReceiptFinder} from './receipt-actions.jsx';
 import {QuickLookup} from './quick-lookup.jsx';
 import {EnrollOperator,OperatorInvites} from './enrollment.jsx';
 import {ProductFilters,useProductFilters} from "./filters.jsx";
-import {RecoveryContacts,RecoverPassword} from "./recovery.jsx";
+import {RecoveryContacts} from "./recovery.jsx";
 import {ProtectionAlerts,ProtectionPanel,ClosingProtection} from './protection.jsx';
 import {ConsignmentLocation} from './consignment-locations.jsx';
 import React,{useState,useEffect,useRef} from 'react';
