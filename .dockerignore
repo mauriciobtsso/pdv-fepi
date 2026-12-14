@@ -1,0 +1,16 @@
+**/.env*
+**/__pycache__
+**/.pytest_cache
+**/*.sqlite3*
+**/node_modules
+**/dist
+**/*.key
+**/*.pem
+**/*.fernet
+**/*oauth*.json
+**/secrets
+backend/tests
+integracao
+validacao
+.git
+

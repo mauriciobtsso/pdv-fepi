@@ -1,0 +1,38 @@
+services:
+  pdv:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PDV_CLOUD: "1"
+      PDV_REQUIRE_DEVICE_ID: "1"
+      PDV_DB: /data/pdv.sqlite3
+      PDV_WEB: /app/web
+      PDV_ADMIN_PASSWORD_FILE: /run/secrets/admin
+      PDV_DRIVE_OAUTH_FILE: /run/secrets/drive
+      PDV_BACKUP_KEY_FILE: /run/secrets/backup
+      PDV_MARKETUP_HOST: fepi.marketup.com
+    volumes:
+      - pdv_data:/data
+      - ./secrets/admin:/run/secrets/admin:ro
+      - ./secrets/drive.json:/run/secrets/drive:ro
+      - ./secrets/backup.key:/run/secrets/backup:ro
+    networks: [internal]
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [pdv]
+    env_file: .env
+    ports: ["80:80","443:443"]
+    volumes:
+      - ./cloud/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [internal]
+networks:
+  internal:
+volumes:
+  pdv_data:
+  caddy_data:
+  caddy_config:
+

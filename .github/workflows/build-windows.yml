@@ -1,0 +1,29 @@
+name: Gerar EXE Windows FEPI
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compilar e testar EXE
+        shell: pwsh
+        run: ./distribution/build-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDV-FEPI-Windows-0.15.0
+          path: |
+            release/PDV_FEPI_0.15.0.exe
+            release/SHA256-windows.txt
+            release/smoke-windows.json
+          if-no-files-found: error
+          retention-days: 30

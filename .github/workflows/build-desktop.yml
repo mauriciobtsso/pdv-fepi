@@ -1,0 +1,30 @@
+name: Compilar PDV FEPI
+on:
+  workflow_dispatch:
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compilar Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./distribution/build-windows.ps1
+      - name: Compilar macOS
+        if: runner.os == 'macOS'
+        run: bash distribution/build-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDV-FEPI-${{ matrix.os }}
+          path: release/*
+          if-no-files-found: error

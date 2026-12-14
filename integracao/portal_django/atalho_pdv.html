@@ -1,0 +1,7 @@
+{% if pode_acessar_pdv %}
+<section class="card" aria-labelledby="pdv-card-title">
+  <h2 id="pdv-card-title">Livraria Ramiro Gama</h2>
+  <p>Vendas, caixa e conferência de estoque. Acesso exclusivo aos operadores autorizados.</p>
+  <a class="btn btn-primary" href="{% url 'pdv_entry' %}">Abrir ponto de venda</a>
+</section>
+{% endif %}

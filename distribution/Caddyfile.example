@@ -1,0 +1,14 @@
+# Exemplo LAN FEPI. Substitua pelo IPv4 fixo REAL do servidor (reserva DHCP).
+# Certificado privado da TI: instale/verifique a CA raiz nos aparelhos autorizados.
+# Não exponha 443 na internet; firewall apenas na rede autorizada.
+https://192.168.1.50 {
+    tls internal
+    header {
+        Permissions-Policy "camera=(self), microphone=()"
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy no-referrer
+        Cache-Control "no-store"
+    }
+    reverse_proxy 127.0.0.1:8000
+}
