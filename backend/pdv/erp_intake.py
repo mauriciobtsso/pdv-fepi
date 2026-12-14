@@ -20,7 +20,7 @@ from typing import Annotated
 import xlrd
 
 from .db import connection
-from .service import audit, fail, mode
+from .service import audit, product_history, fail, mode
 from .stock import record
 
 URL = 'https://fepi.marketup.com'
@@ -226,6 +226,9 @@ def apply_lot(lot, user):
         collisions = {r[0] for r in c.execute("SELECT sku FROM products WHERE source<>'marketup_export'")} & items.keys()
         if collisions:
             fail('Há códigos usados fora do catálogo MarketUP. Revise antes do lote.')
+        if c.execute("SELECT 1 FROM settings WHERE key='catalog_import' LIMIT 1").fetchone() and checks['new']:
+            novos=sorted(items.keys()-previous.keys())
+            fail('A atualização encontrou códigos novos. O lote foi bloqueado: '+', '.join(novos[:20]))
         for code in previous.keys()-items.keys():
             c.execute("UPDATE products SET active=0,stock=0 WHERE sku=?",(code,))
             record(c,code,user['id'],'import',previous[code]['stock'],0)
@@ -237,6 +240,7 @@ def apply_lot(lot, user):
                       (code,code,p['name'],p['price'],p['available'],int(p['active'] and not p['hold'])))
             old = previous.get(code)
             record(c,code,user['id'],'import',old['stock'] if old else 0,p['available'])
+            product_history(c,user['id'],code,'marketup_update' if old else 'marketup_create',{'before':dict(old) if old else None,'after':{'barcode':code,'name':p['name'],'price':p['price'],'stock':p['available'],'active':int(p['active'] and not p['hold'])}})
             c.execute('DELETE FROM catalog_holds WHERE sku=?',(code,))
             if p['hold']:
                 c.execute('INSERT INTO catalog_holds VALUES (?,?)',(code,p['hold']))

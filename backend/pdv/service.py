@@ -6,6 +6,9 @@ from .stock import record
 def fail(message, code=409): raise HTTPException(code,message)
 def audit(c,user,event,detail):
     c.execute('INSERT INTO audit(user_id,event,detail) VALUES (?,?,?)',(user,event,json.dumps(detail,ensure_ascii=False)))
+
+def product_history(c,user,sku,event,changes):
+    c.execute('INSERT INTO product_history(sku,user_id,event,changes) VALUES (?,?,?,?)',(sku,user,event,json.dumps(changes,ensure_ascii=False)))
 def mode(c): return c.execute("SELECT value FROM settings WHERE key='mode'").fetchone()['value']
 def sale_result(c, sale_id):
     row=c.execute('SELECT s.id,s.total,s.created,s.mode,s.terminal_code,s.terminal_name,s.event_name,s.coupon_code,s.register_id,s.customer_id,s.seller_id,COALESCE(s.customer_name_snapshot,c.name) AS customer_name,COALESCE(s.seller_name_snapshot,v.username) AS seller_name,COALESCE(s.operator_name_snapshot,o.username) AS operator_name,s.seller_cpf_masked,s.operator_cpf_masked,s.customer_cpf_masked FROM sales s LEFT JOIN customers c ON c.id=s.customer_id LEFT JOIN users v ON v.id=s.seller_id LEFT JOIN users o ON o.id=s.user_id WHERE s.id=?',(sale_id,)).fetchone()
@@ -94,10 +97,19 @@ def import_catalog(payload,user):
         current_mode=mode(c)
         if (current_mode=='demo')!=(payload.source=='demo'): fail('Origem incompatível com o modo do banco')
         if c.execute("SELECT 1 FROM outbox WHERE status='pending_manual' LIMIT 1").fetchone(): fail('Reconcilie as vendas pendentes antes de substituir o estoque local')
+        initial_done=bool(c.execute("SELECT 1 FROM settings WHERE key='catalog_import' LIMIT 1").fetchone())
+        if payload.source=='marketup_export' and initial_done:
+            incoming={p.sku for p in payload.products}
+            existing={r['sku'] for r in c.execute('SELECT sku FROM products WHERE sku IN (%s)'%','.join('?'*len(incoming)),tuple(incoming))} if incoming else set()
+            unknown=sorted(incoming-existing)
+            if unknown: fail('A atualização encontrou códigos novos. A importação foi bloqueada: '+', '.join(unknown[:20]),409)
         for p in payload.products:
-            previous=c.execute('SELECT stock FROM products WHERE sku=?',(p.sku,)).fetchone()
+            previous=c.execute('SELECT * FROM products WHERE sku=?',(p.sku,)).fetchone()
             c.execute('''INSERT INTO products(sku,barcode,name,price,stock,source) VALUES (?,?,?,?,?,?) ON CONFLICT(sku) DO UPDATE SET barcode=excluded.barcode,name=excluded.name,price=excluded.price,stock=excluded.stock,source=excluded.source''',(p.sku,p.barcode,p.name,p.price,p.stock,payload.source))
             record(c,p.sku,user['id'],'import',previous['stock'] if previous else 0,p.stock)
+            before={k:previous[k] for k in ('barcode','name','price','stock','source')} if previous else None
+            after={'barcode':p.barcode,'name':p.name,'price':p.price,'stock':p.stock,'source':payload.source}
+            product_history(c,user['id'],p.sku,'import_update' if previous else 'import_create',{'before':before,'after':after})
             if p.unit_cost is not None:
                 c.execute("INSERT INTO product_costs(sku,unit_cost,origin,reference) VALUES (?,?,?,?) ON CONFLICT(sku) DO UPDATE SET unit_cost=excluded.unit_cost,origin=excluded.origin,reference=excluded.reference WHERE product_costs.fiscal_mills IS NULL",(p.sku,p.unit_cost,'purchase' if p.unit_cost>0 else 'zero_unverified','Importação de catálogo'))
             if p.stock>=0 and p.price>0:

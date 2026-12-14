@@ -30,9 +30,10 @@ def commission(gross): return (gross*30+50)//100
 LEGACY_JOIN = "LEFT JOIN marketup_snapshot m ON m.barcode=p.sku AND m.location='Consignação'"
 
 def product_rows(c,include_inactive=False):
-    from functools import lru_cache
     from .catalog_metadata import metadata
-    return [dict(r)|metadata(r["sku"],r["barcode"]) for r in c.execute('''SELECT p.*, p.stock AS stock_total, COALESCE(r.reserved,0) AS reserved, MAX(0,p.stock-COALESCE(r.reserved,0)) AS available, MAX(0,COALESCE(m.quantity,0)) AS legacy_consignment FROM products p LEFT JOIN (SELECT sku,SUM(remaining) AS reserved FROM consignment_open GROUP BY sku) r ON p.sku=r.sku ''' + LEGACY_JOIN + ' '+('' if include_inactive else 'WHERE p.active=1 ')+ 'ORDER BY p.name')]
+    visibility='p.deleted=0' + ('' if include_inactive else ' AND p.active=1')
+    sql="""SELECT p.*, p.stock AS stock_total, COALESCE(r.reserved,0) AS reserved, MAX(0,p.stock-COALESCE(r.reserved,0)) AS available, MAX(0,COALESCE(m.quantity,0)) AS legacy_consignment FROM products p LEFT JOIN (SELECT sku,SUM(remaining) AS reserved FROM consignment_open GROUP BY sku) r ON p.sku=r.sku """ + LEGACY_JOIN + " WHERE " + visibility + " ORDER BY p.name"
+    return [dict(r)|metadata(r["sku"],r["barcode"]) for r in c.execute(sql)]
 
 FEPI_TZ = timezone(timedelta(hours=-3))
 TERM_DAYS = 90

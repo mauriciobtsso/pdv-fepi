@@ -856,3 +856,67 @@ A primeira validação encontrou espaços no fim de duas linhas novas. Removi os
 O submenu Exportações exige a permissão de relatórios. O utilizador só vê os submenus autorizados pelo seu perfil.
 
 O Render não foi iniciado nem verificado nesta etapa.
+
+## 2026-12-14 — Atualização de produtos, histórico, menu recolhível e paginação
+
+### Pedido
+
+Após a importação inicial, as próximas cargas devem apenas atualizar produtos existentes. A correspondência deve usar o código do produto. A carga não deve cadastrar códigos novos. Cada produto deve guardar o histórico de movimentação e atualização. A lista deve permitir editar, desativar e excluir. O menu Catálogo deve seguir ordem alfabética nos submenus. O grupo não deve ficar aberto de forma fixa. Também foi solicitado confirmar a proteção da lista contra sobrecarga e lentidão.
+
+### Diagnóstico
+
+A importação por arquivo usava `ON CONFLICT` e aceitava novos códigos em cargas seguintes. O lote completo do MarketUP também aceitava códigos novos. O histórico de estoque já existia em `stock_movements`, mas não havia um histórico específico para alterações dos campos do produto. A lista tinha apenas uma altura máxima com rolagem. Não havia paginação da tabela. O grupo Catálogo ficava sempre aberto.
+
+### Ações executadas
+
+- A primeira carga continua a criar os produtos recebidos.
+- Depois de existir uma carga de catálogo, a importação MarketUP valida todos os códigos antes de gravar.
+- Se existir código novo, toda a carga é bloqueada. Nenhum produto é gravado parcialmente.
+- Os produtos existentes são atualizados pelo código.
+- A atualização altera os campos recebidos, incluindo nome, código de barras, preço, estoque e origem, quando aplicável.
+- Apliquei a mesma regra ao lote completo de três arquivos do MarketUP.
+- Criei a tabela imutável `product_history`.
+- Registei no histórico:
+  - criação manual;
+  - atualização manual;
+  - criação por importação;
+  - atualização por importação;
+  - ativação;
+  - desativação;
+  - exclusão lógica;
+  - movimentos de estoque já existentes.
+- Criei a opção Editar na lista.
+- Criei a opção Desativar e Reativar.
+- Criei a opção Excluir.
+- A exclusão é lógica. O produto deixa de aparecer na lista, mas os movimentos e o histórico permanecem.
+- Criei a consulta de Histórico por produto.
+- O menu Catálogo passou a ter um botão recolhível.
+- Os submenus ficaram em ordem alfabética:
+  - Exportações;
+  - Importações;
+  - Produtos.
+- O grupo abre apenas quando o utilizador clica.
+- A lista renderiza no máximo 50 produtos por página.
+- Mantive pesquisa, filtros e rolagem da tabela.
+- Acrescentei botões Anterior e Seguinte.
+
+### Erros e soluções
+
+A primeira execução da suíte backend não encontrou o módulo `pdv` porque o caminho do pacote não estava definido. Repeti os testes com `PYTHONPATH=backend`. A suíte passou.
+
+Durante a alteração da função de listagem, duas tentativas de substituição automática falharam por aspas triplas no script de edição. O código do projeto não foi alterado por essas tentativas. A função foi depois substituída com segurança por linhas delimitadas e passou na compilação.
+
+### Testes executados
+
+- Backend completo: 96 aprovados, 2 ignorados.
+- Frontend: 9 aprovados.
+- Build Vite: aprovado; 294 módulos transformados.
+- `git diff --check`: aprovado.
+- Nenhum dado do Neon foi alterado.
+- O Render não foi iniciado nem verificado.
+
+### Riscos e limites
+
+A lista ainda carrega os produtos que o PDV precisa para venda e consulta. A tabela do catálogo limita a renderização a 50 linhas por página, o que evita uma tabela extensa no DOM. Uma paginação no endpoint poderá reduzir também o tráfego de rede numa etapa futura, se o volume real justificar.
+
+A exclusão é lógica para preservar vendas, movimentos de estoque e auditoria. Não existe exclusão física de dados históricos.

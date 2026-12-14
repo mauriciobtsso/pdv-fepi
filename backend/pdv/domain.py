@@ -45,6 +45,10 @@ class Product(BaseModel):
 class Catalog(BaseModel):
     products: list[Product] = Field(min_length=1,max_length=50000)
     source: Literal['marketup_export','demo']
+class ProductEdit(BaseModel):
+    barcode: str = Field(default='',max_length=100)
+    name: str = Field(min_length=1,max_length=300)
+    price: int = Field(ge=0,le=100000000)
 class Role(BaseModel):
     name: str = Field(min_length=1,max_length=80)
     permissions: list[str]

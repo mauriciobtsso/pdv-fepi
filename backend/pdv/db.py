@@ -145,6 +145,10 @@ CREATE TABLE IF NOT EXISTS lines(sale_id TEXT REFERENCES sales(id), sku TEXT REF
 CREATE TABLE IF NOT EXISTS payments(sale_id TEXT REFERENCES sales(id), method TEXT, amount INTEGER);
 CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY, sale_id TEXT UNIQUE REFERENCES sales(id), status TEXT NOT NULL, external_ref TEXT, updated TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, user_id INTEGER, event TEXT, detail TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS product_history(id INTEGER PRIMARY KEY, sku TEXT NOT NULL, user_id INTEGER, event TEXT NOT NULL, changes TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS product_history_by_sku ON product_history(sku,id);
+CREATE TRIGGER IF NOT EXISTS product_history_no_update BEFORE UPDATE ON product_history BEGIN SELECT RAISE(ABORT,'Histórico de produto imutável'); END;
+CREATE TRIGGER IF NOT EXISTS product_history_no_delete BEFORE DELETE ON product_history BEGIN SELECT RAISE(ABORT,'Histórico de produto imutável'); END;
 CREATE TABLE IF NOT EXISTS cash_movements(id TEXT PRIMARY KEY, register_id INTEGER NOT NULL REFERENCES registers(id), user_id INTEGER NOT NULL REFERENCES users(id), kind TEXT NOT NULL CHECK(kind IN ('withdrawal','reinforcement')), amount INTEGER NOT NULL CHECK(amount>0), reason TEXT NOT NULL, before_balance INTEGER NOT NULL, after_balance INTEGER NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS cash_counts(id INTEGER PRIMARY KEY, register_id INTEGER NOT NULL REFERENCES registers(id), user_id INTEGER NOT NULL REFERENCES users(id), expected INTEGER NOT NULL, counted INTEGER NOT NULL, reason TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS cash_findings(key TEXT PRIMARY KEY, category TEXT NOT NULL, detail TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, first_seen TEXT DEFAULT CURRENT_TIMESTAMP, last_changed TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -210,6 +214,10 @@ def initialize():
             c.execute('ALTER TABLE terminals ADD COLUMN mobile_only INTEGER NOT NULL DEFAULT 0')
         if "active" not in columns(c, 'products'):
             c.execute("ALTER TABLE products ADD COLUMN active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1))")
+        c.execute('CREATE TABLE IF NOT EXISTS product_history(id INTEGER PRIMARY KEY, sku TEXT NOT NULL, user_id INTEGER, event TEXT NOT NULL, changes TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)')
+        c.execute('CREATE INDEX IF NOT EXISTS product_history_by_sku ON product_history(sku,id)')
+        if 'deleted' not in columns(c, 'products'):
+            c.execute("ALTER TABLE products ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1))")
         if "installments" not in columns(c, 'payments'):
             c.execute("ALTER TABLE payments ADD COLUMN installments INTEGER NOT NULL DEFAULT 1 CHECK(installments BETWEEN 1 AND 12)")
         if 'verified_register' not in columns(c, 'sessions'):

@@ -6,8 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from .db import connection, initialize, verify_password, hash_password, PERMISSIONS, DB
-from .domain import Login, Sale, Amount, Catalog, Product, Role, User, UserUpdate, Reconcile, CashCount, CashMovement
-from .service import checkout, import_catalog, audit, fail, mode
+from .domain import Login, Sale, Amount, Catalog, Product, ProductEdit, Role, User, UserUpdate, Reconcile, CashCount, CashMovement
+from .service import checkout, import_catalog, audit, product_history, fail, mode
 from . import cash as till
 
 @asynccontextmanager
@@ -188,15 +188,45 @@ def catalog_product(data:Product,u=Depends(require('catalog'))):
         record(c,data.sku,u['id'],'import',0,data.stock)
         if data.unit_cost is not None:
             c.execute("INSERT INTO product_costs(sku,unit_cost,origin,reference) VALUES (?,?,?,?) ON CONFLICT(sku) DO UPDATE SET unit_cost=excluded.unit_cost,origin=excluded.origin,reference=excluded.reference",(data.sku,data.unit_cost,'purchase','Cadastro manual'))
+        product_history(c,u['id'],data.sku,'manual_create',{'after':{'barcode':data.barcode,'name':data.name.strip(),'price':data.price,'stock':data.stock,'source':source}})
         audit(c,u['id'],'product_created',{'sku':data.sku,'source':source})
     return {'created':True,'sku':data.sku}
+@app.put('/api/catalog/{sku}')
+def product_update(sku:str,data:ProductEdit,u=Depends(require('catalog'))):
+    with connection(True) as c:
+        old=c.execute('SELECT * FROM products WHERE sku=? AND deleted=0',(sku,)).fetchone()
+        if not old: fail('Produto inexistente',404)
+        if data.barcode and c.execute('SELECT 1 FROM products WHERE barcode=? AND sku<>? AND deleted=0',(data.barcode,sku)).fetchone(): fail('Código de barras já cadastrado.',409)
+        c.execute('UPDATE products SET barcode=?,name=?,price=? WHERE sku=?',(data.barcode,data.name.strip(),data.price,sku))
+        before={k:old[k] for k in ('barcode','name','price')}; after={'barcode':data.barcode,'name':data.name.strip(),'price':data.price}
+        product_history(c,u['id'],sku,'manual_update',{'before':before,'after':after})
+        audit(c,u['id'],'product_updated',{'sku':sku,'before':before,'after':after})
+    return {'ok':True}
 @app.put('/api/catalog/{sku}/active')
 def product_active(sku:str,active:bool,u=Depends(require('catalog'))):
     with connection(True) as c:
+        old=c.execute('SELECT active FROM products WHERE sku=? AND deleted=0',(sku,)).fetchone()
+        if not old: fail('Produto inexistente',404)
         if active and c.execute('SELECT 1 FROM catalog_holds WHERE sku=?',(sku,)).fetchone(): fail('Produto bloqueado. Importe saldo e preço conferidos no ERP antes de reativar.')
-        if not c.execute('UPDATE products SET active=? WHERE sku=?',(int(active),sku)).rowcount: fail('Produto inexistente',404)
+        c.execute('UPDATE products SET active=? WHERE sku=? AND deleted=0',(int(active),sku))
+        product_history(c,u['id'],sku,'activation' if active else 'deactivation',{'before':{'active':old['active']},'after':{'active':int(active)}})
         audit(c,u['id'],'product_visibility',{'sku':sku,'active':active})
     return {'ok':True}
+@app.delete('/api/catalog/{sku}')
+def product_delete(sku:str,u=Depends(require('catalog'))):
+    with connection(True) as c:
+        old=c.execute('SELECT * FROM products WHERE sku=? AND deleted=0',(sku,)).fetchone()
+        if not old: fail('Produto inexistente',404)
+        if c.execute('SELECT 1 FROM catalog_holds WHERE sku=?',(sku,)).fetchone(): c.execute('DELETE FROM catalog_holds WHERE sku=?',(sku,))
+        c.execute('UPDATE products SET active=0,deleted=1 WHERE sku=?',(sku,))
+        product_history(c,u['id'],sku,'logical_delete',{'before':{'active':old['active'],'deleted':0},'after':{'active':0,'deleted':1}})
+        audit(c,u['id'],'product_deleted',{'sku':sku,'preserved_history':True})
+    return {'ok':True}
+@app.get('/api/catalog/{sku}/history')
+def product_history_list(sku:str,u=Depends(require('catalog'))):
+    with connection() as c:
+        if not c.execute('SELECT 1 FROM products WHERE sku=?',(sku,)).fetchone() and not c.execute('SELECT 1 FROM product_history WHERE sku=?',(sku,)).fetchone(): fail('Produto inexistente',404)
+        return [dict(r) for r in c.execute('SELECT h.*,u.username FROM product_history h LEFT JOIN users u ON u.id=h.user_id WHERE h.sku=? ORDER BY h.id DESC LIMIT 200',(sku,))]
 @app.get('/api/catalog/snapshot')
 def initial_snapshot(u=Depends(require('catalog'))):
     with connection() as c:
