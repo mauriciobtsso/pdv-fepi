@@ -313,3 +313,13 @@ Resetar a palavra-passe do utilizador administrador apenas na branch Neon de hom
 ### Risco pendente
 
 - O Render precisa concluir o novo deploy antes de repetir a validação pública do login.
+
+### Resultado final do reset
+
+- O primeiro login após o reset devolveu HTTP 500.
+- A causa foi a leitura de linhas PostgreSQL por posição em respostas `dict_row`.
+- Corrigi o adaptador com `HybridRow`, que aceita acesso por nome e por posição.
+- Testes locais críticos: 28 aprovados.
+- Novo deploy Render publicado.
+- Login no staging: HTTP 200 e token recebido.
+- A produção não foi alterada.
