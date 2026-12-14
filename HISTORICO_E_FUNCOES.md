@@ -694,3 +694,33 @@ A abertura deixa de exigir igualdade com o fechamento anterior. A responsabilida
 O valor anterior continua no histórico. Ele não é usado como saldo inicial automático.
 
 O Render não foi iniciado nem verificado nesta etapa. Nenhum dado do Neon foi alterado.
+
+## 2026-12-14 — Diagnóstico do erro 422 na abertura do caixa
+
+### Pedido e erro observado
+
+Depois da correção da troca de plantão, a abertura do caixa continuou a devolver HTTP 422. O valor informado não alterava o resultado. O ecrã não avançava.
+
+### Diagnóstico
+
+A versão atual de `backend/pdv/cash.py` não compara mais a abertura com o último fechamento. O teste de troca de plantão abre um novo caixa com valor diferente, sem justificativa, e passa.
+
+O erro observado indica que o processo Uvicorn usado pelo ecrã ainda carregava a versão antiga do módulo. A versão antiga exigia justificativa quando o valor de abertura era diferente do último fechamento. Uvicorn sem `--reload` não lê alterações no módulo enquanto o processo continua ativo.
+
+O código atual só deve devolver 422 na abertura por validação do corpo, por exemplo valor ausente, valor acima do limite ou formato inválido. A regra antiga de diferença entre plantões foi removida.
+
+### Ações executadas
+
+- Confirmei a regra atual no backend.
+- Confirmei o teste de troca de plantão com abertura diferente do fechamento anterior.
+- Executei a suíte completa do backend: 96 aprovados, 2 ignorados.
+- Mantive o valor anterior apenas como histórico.
+- Registei que o processo local deve ser reiniciado para carregar o código atual.
+
+### Solução operacional
+
+Parar o processo Uvicorn antigo e iniciar o backend novamente. Depois, atualizar a página do PDV sem usar o pacote antigo do navegador. Não é necessário alterar o Neon.
+
+### Risco pendente
+
+O corpo da resposta 422 do processo antigo não ficou no log apresentado. Se o erro continuar depois do reinício, é necessário guardar a resposta JSON de `POST /api/cash/open`, pois ela identifica se a causa é validação do valor ou outra regra do servidor.
