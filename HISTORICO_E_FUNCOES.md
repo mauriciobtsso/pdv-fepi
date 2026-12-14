@@ -367,3 +367,19 @@ O comando inicial `npm test --if-present` foi executado na raiz. A raiz não pos
 - A paginação real das listas continua a ser uma etapa separada. Esta alteração é visual.
 - A validação visual foi feita por inspeção de código, build e preview HTTP. A sessão não tem browser local habilitado para captura visual.
 - O staging ainda precisa receber o commit corrigido desta etapa antes da validação pública.
+
+
+### Deploy e validação pública
+
+- Commit visual publicado: `d863dbe`.
+- Render reconheceu o novo commit no serviço `pdv-fepi-staging`.
+- Deploy concluído com estado `live`.
+- URL pública de staging respondeu HTTP 200.
+- O bundle público contém os tokens do design system, incluindo `--ds-navy` e `#102b4a`.
+- A branch de trabalho continua separada de `main`.
+- Neon e dados de produção não foram alterados.
+
+
+### Erro de manutenção do histórico
+
+Durante o registo dos resultados, uma escrita sem modo de anexação substituiu o conteúdo completo do histórico em duas ocasiões. A causa foi o uso do modo de escrita padrão em vez do modo de anexação. Restaurei o ficheiro a partir do commit anterior, reapliquei os blocos no fim e conferi o total de linhas. O commit corrigido preserva o histórico completo. O frontend não foi afetado.
