@@ -810,3 +810,49 @@ Depois de uma importação bem-sucedida, os produtos são atualizados pelo `refr
 A lista inicial pode ser grande. Por isso, a tabela tem altura máxima e rolagem. A pesquisa e os filtros continuam disponíveis.
 
 O Render não foi iniciado nem verificado nesta etapa.
+
+## 2026-12-14 — Submenus de Catálogo separados por função
+
+### Pedido
+
+Criar submenus no menu Catálogo. O submenu Produtos deve mostrar livros e todos os produtos cadastrados ou importados. O submenu Importações deve conter apenas as opções de importação. O submenu Exportações deve conter apenas as exportações. Cada área deve ser dividida, explicada e seguir o design das telas anteriores.
+
+### Diagnóstico
+
+O catálogo tinha uma única rota. A mesma página misturava consulta de produtos, atualização do MarketUP, importação flexível e exportações em outros pontos do menu.
+
+### Ações executadas
+
+- Criei três rotas no menu:
+  - `catalogo-produtos` — Produtos.
+  - `catalogo-importacoes` — Importações.
+  - `catalogo-exportacoes` — Exportações.
+- Criei um grupo visual "CATÁLOGO" na barra lateral.
+- Coloquei os três itens como submenus alinhados e com estado ativo.
+- Usei o ícone de catálogo em Produtos e Importações.
+- Usei o ícone de exportação em Exportações.
+- Removi o item antigo "Catálogo" único.
+- Removi o item separado "Exportações" da lista principal.
+- Atualizei o dashboard para abrir as novas rotas.
+- A rota Produtos mostra apenas a lista e o cadastro local.
+- A rota Importações mostra o acervo inicial, a atualização completa do MarketUP e a importação flexível.
+- A rota Exportações mostra apenas o componente de exportação.
+- Acrescentei descrições curtas em cada submenu.
+- Mantive a densidade visual, as grelhas e os botões do padrão anterior.
+
+### Erros encontrados e soluções
+
+A primeira validação encontrou espaços no fim de duas linhas novas. Removi os espaços e o `git diff --check` passou.
+
+### Testes executados
+
+- Build Vite: aprovado; 294 módulos transformados.
+- Testes do frontend: 9 aprovados.
+- `git diff --check`: aprovado.
+- Nenhum dado do Neon foi alterado.
+
+### Riscos
+
+O submenu Exportações exige a permissão de relatórios. O utilizador só vê os submenus autorizados pelo seu perfil.
+
+O Render não foi iniciado nem verificado nesta etapa.

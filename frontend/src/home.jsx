@@ -17,9 +17,11 @@ const tasks = [
   { page: "relatorios", title: "Relatórios", note: "Vendas e auditoria", permission: "reports" },
   { page: "consignacao", title: "Consignações", note: "Livros consignados", permission: "consignment" },
   { page: "mensalidades", title: "Mensalidades", note: "Receber pagamentos", permission: "members_receive" },
-  { page: "catalogo", title: "Catálogo", note: "Produtos e importação", permission: "catalog" },
+  { page: "catalogo-produtos", title: "Produtos", note: "Livros e itens do PDV", permission: "catalog" },
+  { page: "catalogo-importacoes", title: "Importações", note: "Atualizar catálogo e estoque", permission: "catalog" },
+  { page: "catalogo-exportacoes", title: "Exportações", note: "Baixar ficheiros", permission: "reports" },
   { page: "usuarios", title: "Equipe e PDVs", note: "Usuários e perfis", permission: "users" },
-  { page: "exportacoes", title: "Exportações", note: "Baixar arquivos", permission: "reports" },
+
   { page: "custos", title: "Custos e taxas", note: "Configurar custos", permission: "profit_admin" },
   { page: "servicos", title: "Serviços", note: "Backup e integrações", permission: null },
 ];

@@ -479,3 +479,11 @@ select, textarea { color: #16283c; }
 .catalog-page th { position: sticky; top: 0; z-index: 1; }
 .catalog-page .catalog-block-heading + .card h2 { font-size: 1rem; }
 @media (max-width: 700px) { .catalog-intro { align-items: flex-start; } .catalog-guide { width: 100%; } .catalog-guide span { flex: 1 1 140px; } }
+
+/* Submenus do catálogo: grupo único com três destinos claros. */
+.catalog-menu-title { margin-top: .9rem; }
+.layout aside .catalog-submenu { padding-left: 1rem; font-size: .84rem; min-height: 38px; }
+.layout aside .catalog-submenu .nav-icon { width: 1.1em; height: 1.1em; }
+.layout aside .catalog-submenu.active { background: #e8f3f3; box-shadow: inset 3px 0 var(--ds-teal-dark, #147c7b); }
+.catalog-page > .catalog-intro { margin-bottom: .1rem; }
+.catalog-page > .catalog-intro h2 { margin: .2rem 0 .15rem; }
