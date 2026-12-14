@@ -323,3 +323,47 @@ Resetar a palavra-passe do utilizador administrador apenas na branch Neon de hom
 - Novo deploy Render publicado.
 - Login no staging: HTTP 200 e token recebido.
 - A produção não foi alterada.
+
+## 2026-12-14 — Redesign visual baseado nos cinco ecrãs
+
+### Pedido recebido
+
+Modernizar a interface pública do `pdv-fepi` com base no PDF `01-dashboard.pdf`. Usar os cinco ecrãs como referência visual principal. Preservar a identidade FEPI e Livraria Ramiro Gama. Não copiar o layout de forma pixel a pixel.
+
+### Ambiente atualizado antes da alteração
+
+- Li este histórico antes de editar.
+- Li `backend/requirements.txt`.
+- Li `frontend/package.json`.
+- Confirmei Python 3.12.3, Node.js 22.23.4 e npm 10.9.9.
+- Confirmei FastAPI 0.168.0, Uvicorn 0.57.0, Pydantic 2.14.4 e psycopg 3.3.10 no ambiente virtual.
+- Confirmei React 19.3.1, React DOM 19.3.1, Vite 6.4.6 e ZXing 0.2.1/0.23.0.
+
+### Ações executadas
+
+- Inspecionei `frontend/src/main.jsx`, `style.css`, `design-v04.css`, `appearance.css`, `mobile.css`, `compact.css` e `brand.jsx`.
+- Criei `frontend/src/design-system.css`.
+- Importei a nova folha depois das folhas existentes. Isso consolida as regras sem alterar os componentes de negócio.
+- Apliquei sidebar azul-marinho no modo claro, acento verde-água, cartões brancos, bordas suaves, sombras leves, cabeçalho compacto, tabelas mais claras e estados consistentes.
+- Mantive a navegação recolhível em telas médias e pequenas.
+- Mantive alvos de toque com pelo menos 44 px.
+- Mantive a paleta alternativa `Azul FEPI` e o controlo de tamanho de texto.
+- Não alterei endpoints, banco Neon, Render, credenciais, sessões ou dados.
+
+### Resultado da validação
+
+- `npm run build` em `frontend`: passou. Vite transformou 291 módulos.
+- `node --test tests/*.test.mjs` em `frontend`: passou. Cinco testes aprovados.
+- `vite preview` local: respondeu HTTP 200.
+- `git diff --check`: passou.
+
+### Erro e solução
+
+O comando inicial `npm test --if-present` foi executado na raiz. A raiz não possui `package.json`, por isso o npm devolveu `ENOENT`. Reexecutei os testes em `frontend` com `node --test tests/*.test.mjs`. Os cinco testes passaram.
+
+### Riscos
+
+- O PDF apresenta uma visão geral com cartões e gráficos. A aplicação atual não possui uma rota separada de dashboard. O redesign usa os componentes de métricas existentes e não inventa dados.
+- A paginação real das listas continua a ser uma etapa separada. Esta alteração é visual.
+- A validação visual foi feita por inspeção de código, build e preview HTTP. A sessão não tem browser local habilitado para captura visual.
+- O staging ainda precisa receber o commit corrigido desta etapa antes da validação pública.

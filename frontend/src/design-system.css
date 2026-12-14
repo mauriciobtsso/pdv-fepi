@@ -1,0 +1,139 @@
+/* FEPI / Livraria Ramiro Gama — design system v1
+   Referência: cinco ecrãs conceptuais fornecidos pelo projeto.
+   A folha fica no fim da cascata para consolidar as regras visuais existentes. */
+:root:not([data-theme="blue"]) {
+  --ds-navy: #102b4a;
+  --ds-navy-deep: #0b2038;
+  --ds-teal: #2ca6a4;
+  --ds-teal-dark: #147c7b;
+  --ds-canvas: #f3f6f9;
+  --ds-surface: #ffffff;
+  --ds-surface-soft: #eef4f7;
+  --ds-ink: #183047;
+  --ds-muted: #627487;
+  --ds-line: #d8e2e9;
+  --ds-shadow: 0 8px 24px rgba(16, 43, 74, .07);
+  --accent: var(--ds-teal-dark);
+  --accent-hover: #0e6868;
+  --canvas: var(--ds-canvas);
+  --surface: var(--ds-surface);
+  --surface-soft: var(--ds-surface-soft);
+  --ink: var(--ds-ink);
+  --muted: var(--ds-muted);
+  --rule: var(--ds-line);
+  --line: var(--ds-line);
+  --subtle: var(--ds-canvas);
+  --shadow: var(--ds-shadow);
+}
+
+:root:not([data-theme="blue"]) body { background: var(--ds-canvas); color: var(--ds-ink); }
+:root:not([data-theme="blue"]) .layout { background: var(--ds-canvas); }
+:root:not([data-theme="blue"]) .layout aside {
+  background: var(--ds-navy);
+  border: 0;
+  color: #f6fbff;
+  box-shadow: 8px 0 24px rgba(11, 32, 56, .08);
+}
+:root:not([data-theme="blue"]) .layout aside .brand { margin-bottom: 1.7rem; }
+:root:not([data-theme="blue"]) .layout aside .brand strong,
+:root:not([data-theme="blue"]) .layout aside .brand small,
+:root:not([data-theme="blue"]) .layout aside .side-title,
+:root:not([data-theme="blue"]) .layout aside .operator-name,
+:root:not([data-theme="blue"]) .layout aside .operator-name small { color: #f6fbff; }
+:root:not([data-theme="blue"]) .layout aside .brand small,
+:root:not([data-theme="blue"]) .layout aside .operator-name small,
+:root:not([data-theme="blue"]) .layout aside .side-title { opacity: .72; }
+:root:not([data-theme="blue"]) .layout aside .brand-logo {
+  width: 54px; height: 54px; flex-basis: 54px; border: 0; border-radius: 14px;
+  background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.12);
+}
+:root:not([data-theme="blue"]) .layout aside .brand-logo img { width: 48px; height: 48px; }
+:root:not([data-theme="blue"]) .layout aside button {
+  color: #e5eef6; border: 0; border-radius: 10px; min-height: 44px;
+}
+:root:not([data-theme="blue"]) .layout aside button:hover:not(:disabled) {
+  background: rgba(255,255,255,.09); color: #fff;
+}
+:root:not([data-theme="blue"]) .layout aside button.active {
+  background: var(--ds-teal); color: #062d35; box-shadow: none; font-weight: 750;
+}
+:root:not([data-theme="blue"]) .layout aside footer { border-top-color: rgba(255,255,255,.16); }
+:root:not([data-theme="blue"]) .layout aside .portal-link,
+:root:not([data-theme="blue"]) .layout aside footer button { color: #e5eef6; }
+:root:not([data-theme="blue"]) .layout aside footer button.secondary,
+:root:not([data-theme="blue"]) .layout aside footer .portal-link {
+  background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.16);
+}
+:root:not([data-theme="blue"]) .layout aside footer button:hover:not(:disabled),
+:root:not([data-theme="blue"]) .layout aside footer .portal-link:hover { background: rgba(255,255,255,.16); color: #fff; }
+
+:root:not([data-theme="blue"]) .layout main { padding: clamp(18px, 2.8vw, 42px); }
+:root:not([data-theme="blue"]) .layout header {
+  align-items: flex-start; padding-bottom: 18px; border-bottom: 1px solid var(--ds-line);
+}
+:root:not([data-theme="blue"]) .layout header h1 { font-size: clamp(1.65rem, 2.6vw, 2.2rem); color: var(--ds-navy); }
+:root:not([data-theme="blue"]) .layout header .eyebrow { color: var(--ds-teal-dark); margin-bottom: .35rem; }
+:root:not([data-theme="blue"]) .layout .integration-status { color: var(--ds-muted); }
+
+:root:not([data-theme="blue"]) .layout .card,
+:root:not([data-theme="blue"]) .layout .cash-tabs,
+:root:not([data-theme="blue"]) .layout .product-row,
+:root:not([data-theme="blue"]) .layout .lookup-result {
+  border-color: var(--ds-line); box-shadow: var(--ds-shadow); border-radius: 16px;
+}
+:root:not([data-theme="blue"]) .layout .card { padding: clamp(16px, 2vw, 26px); }
+:root:not([data-theme="blue"]) .layout .card h2 { color: var(--ds-navy); font-size: 1.22rem; }
+:root:not([data-theme="blue"]) .layout .metrics > div {
+  background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(16,43,74,.04);
+}
+:root:not([data-theme="blue"]) .layout .metrics strong { color: var(--ds-navy); font-size: 1.25rem; }
+:root:not([data-theme="blue"]) .layout th { background: #eaf1f5; color: var(--ds-navy); }
+:root:not([data-theme="blue"]) .layout td,
+:root:not([data-theme="blue"]) .layout th { border-color: var(--ds-line); }
+:root:not([data-theme="blue"]) .layout .table-wrap { border-color: var(--ds-line); border-radius: 12px; }
+
+:root:not([data-theme="blue"]) .layout button:not(.secondary):not(.danger-text):not(.mobile-menu) {
+  background: var(--ds-navy); color: #fff;
+}
+:root:not([data-theme="blue"]) .layout button:not(.secondary):not(.danger-text):not(.mobile-menu):hover:not(:disabled) {
+  background: #173d65;
+}
+:root:not([data-theme="blue"]) .layout button.secondary,
+:root:not([data-theme="blue"]) .layout .mobile-menu {
+  background: #e7f0f4; color: var(--ds-navy); border-color: #c8d8e1;
+}
+:root:not([data-theme="blue"]) .layout button.secondary:hover:not(:disabled),
+:root:not([data-theme="blue"]) .layout .mobile-menu:hover:not(:disabled) { background: #d6e7ec; }
+:root:not([data-theme="blue"]) .layout .tag { background: #dff3ef; color: #126765; border: 1px solid #b8ded9; padding: .45rem .7rem; }
+:root:not([data-theme="blue"]) .layout .success { border-left: 4px solid var(--ds-teal-dark); }
+
+/* Login and cash gate follow the institutional cover from the reference. */
+:root:not([data-theme="blue"]) .login,
+:root:not([data-theme="blue"]) .cash-gate {
+  background: radial-gradient(circle at 85% 8%, rgba(44,166,164,.22), transparent 30%),
+              linear-gradient(145deg, var(--ds-navy-deep), var(--ds-navy));
+}
+:root:not([data-theme="blue"]) .login .card,
+:root:not([data-theme="blue"]) .cash-gate > .card {
+  border: 0; border-top: 5px solid var(--ds-teal); box-shadow: 0 24px 70px rgba(3,17,32,.28);
+}
+:root:not([data-theme="blue"]) .login .eyebrow { color: var(--ds-teal-dark); }
+:root:not([data-theme="blue"]) .login button:not(.secondary) { background: var(--ds-teal-dark); }
+:root:not([data-theme="blue"]) .login button:not(.secondary):hover:not(:disabled) { background: #0d6868; }
+
+/* Touch targets and responsive navigation. */
+.layout aside button, .layout button, .layout input, .layout select { min-height: 44px; }
+@media (max-width: 1050px) {
+  :root:not([data-theme="blue"]) .layout aside { box-shadow: 0 4px 16px rgba(11,32,56,.12); }
+  :root:not([data-theme="blue"]) .layout aside.nav-closed .brand { margin-bottom: 0; }
+  :root:not([data-theme="blue"]) .layout aside .mobile-menu { color: var(--ds-navy); }
+  :root:not([data-theme="blue"]) .layout main { padding: 20px; }
+}
+@media (max-width: 650px) {
+  :root:not([data-theme="blue"]) .layout main { padding: 12px; }
+  :root:not([data-theme="blue"]) .layout header { padding-bottom: 12px; }
+  :root:not([data-theme="blue"]) .layout .card { border-radius: 14px; padding: 14px; }
+  :root:not([data-theme="blue"]) .layout aside { padding: 10px; }
+  :root:not([data-theme="blue"]) .login .card { border-radius: 20px; }
+}

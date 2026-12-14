@@ -24,6 +24,7 @@ import {TerminalSettings,PromotionSettings} from './terminals.jsx';
 import {deviceId,PresencePanel} from './presence.jsx';
 import {CashGate,CashPanel,Movements,AuditPanel,CashHistory,StockHistory} from './cash.jsx';
 import './appearance.css';
+import './design-system.css';
 const permissions={sell:'Vender',price_override:'Alterar preço na venda',discount:'Descontos',catalog:'Gerenciar catálogo',cash:'Caixa',reports:'Relatórios',users:'Usuários e perfis',sync:'Reconciliação',backup:'Backup',customers:'Clientes',members_admin:'Importar e consultar mensalidades',members_receive:'Receber mensalidades',profit_admin:'Configurar custos e taxas',profit_view:'Consultar resultado gerencial',consignment:'Gerenciar consignações'};
 const nav=[['venda','Ponto de venda','sell'],['caixa','Caixa e fechamento','cash'],['catalogo','Catálogo','catalog'],['consignacao','Consignações','consignment'],['acervo','Consulta rápida','sell'],['clientes','Clientes','customers'],['mensalidades','Mensalidades','members_receive'],['relatorios','Vendas e auditoria','reports'],['exportacoes','Exportações','reports'],['custos','Custos e taxas','profit_admin'],['usuarios','Usuários e perfis','users'],['servicos','Serviços e backup',null]];
 const payMethods=['dinheiro','pix','debito','credito','outro'];
