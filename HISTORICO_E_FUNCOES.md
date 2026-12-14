@@ -724,3 +724,43 @@ Parar o processo Uvicorn antigo e iniciar o backend novamente. Depois, atualizar
 ### Risco pendente
 
 O corpo da resposta 422 do processo antigo não ficou no log apresentado. Se o erro continuar depois do reinício, é necessário guardar a resposta JSON de `POST /api/cash/open`, pois ela identifica se a causa é validação do valor ou outra regra do servidor.
+
+## 2026-12-14 — Dashboard reformulado e entrada direta no modo administração
+
+### Pedido
+
+Depois de abrir o caixa, o botão "Somente administração" deve levar ao dashboard, e não diretamente aos relatórios. O dashboard deve ser reformulado. Todos os botões devem seguir o padrão compacto, alinhado e uniforme usado nas telas anteriores.
+
+### Diagnóstico
+
+O callback de administração em `main.jsx` escolhia a primeira tela disponível entre relatórios, usuários e catálogo. Quando o operador tinha permissão de relatórios, entrava diretamente em "Relatórios".
+
+O dashboard anterior misturava a saudação, o caixa e as ações numa sequência simples. As tarefas principais e as tarefas de gestão tinham tratamentos diferentes. A leitura visual podia ficar confusa para operadores com pouca experiência.
+
+### Ações executadas
+
+- Alterei o botão "Somente administração" para ativar o modo de gestão e abrir `page='inicio'`.
+- Reescrevi `frontend/src/home.jsx` como um dashboard com grupos claros.
+- Criei o cabeçalho "Painel principal" com operador, terminal e indicador de modo.
+- Separei "Acesso rápido" de "Gestão e apoio".
+- Mantive as ações de venda, consulta, caixa e clientes no grupo principal quando estão disponíveis.
+- Mantive relatórios, consignações, mensalidades, catálogo, equipa, exportações, custos e serviços no grupo secundário.
+- No modo administração, mostrei as consultas disponíveis sem ações de venda ou caixa.
+- Mantive o cartão de situação do caixa apenas no modo operacional.
+- Troquei textos longos por descrições curtas.
+- Dei aos botões a mesma altura, largura de grelha, espaçamento, tipografia e raio.
+- Mantive a adaptação para quatro colunas, duas colunas e uma coluna.
+- Mantive o botão "Voltar ao caixa" no modo administração.
+
+### Testes executados
+
+- Build Vite: aprovado; 294 módulos transformados.
+- Testes do frontend: 9 aprovados.
+- `git diff --check`: aprovado.
+- Nenhum dado do Neon foi alterado.
+
+### Riscos
+
+O dashboard mostra apenas as tarefas permitidas pelo perfil atual. Um operador sem determinada permissão não vê o botão correspondente.
+
+O Render não foi iniciado nem verificado nesta etapa.
