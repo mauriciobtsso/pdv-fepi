@@ -32,7 +32,7 @@ LEGACY_JOIN = "LEFT JOIN marketup_snapshot m ON m.barcode=p.sku AND m.location='
 def product_rows(c,include_inactive=False):
     from .catalog_metadata import metadata
     visibility='p.deleted=0' + ('' if include_inactive else ' AND p.active=1')
-    sql="""SELECT p.*, p.stock AS stock_total, COALESCE(r.reserved,0) AS reserved, MAX(0,p.stock-COALESCE(r.reserved,0)) AS available, MAX(0,COALESCE(m.quantity,0)) AS legacy_consignment FROM products p LEFT JOIN (SELECT sku,SUM(remaining) AS reserved FROM consignment_open GROUP BY sku) r ON p.sku=r.sku """ + LEGACY_JOIN + " WHERE " + visibility + " ORDER BY p.name"
+    sql="""SELECT p.*, k.unit_cost, p.stock AS stock_total, COALESCE(r.reserved,0) AS reserved, MAX(0,p.stock-COALESCE(r.reserved,0)) AS available, MAX(0,COALESCE(m.quantity,0)) AS legacy_consignment FROM products p LEFT JOIN (SELECT sku,SUM(remaining) AS reserved FROM consignment_open GROUP BY sku) r ON p.sku=r.sku LEFT JOIN product_costs k ON k.sku=p.sku """ + LEGACY_JOIN + " WHERE " + visibility + " ORDER BY p.name"
     return [dict(r)|metadata(r["sku"],r["barcode"]) for r in c.execute(sql)]
 
 FEPI_TZ = timezone(timedelta(hours=-3))

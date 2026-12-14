@@ -183,7 +183,9 @@ def catalog_product(data:Product,u=Depends(require('catalog'))):
         if data.barcode and c.execute('SELECT 1 FROM products WHERE barcode=?',(data.barcode,)).fetchone():
             fail('Código de barras já cadastrado.',409)
         source='demo' if mode(c)=='demo' else 'marketup_export'
-        c.execute('INSERT INTO products(sku,barcode,name,price,stock,source) VALUES (?,?,?,?,?,?)',(data.sku,data.barcode,data.name.strip(),data.price,data.stock,source))
+        fields=('sku','barcode','name','subtitle','author','publisher','edition','publication_year','language','format','pages','category','keywords','description','supplier','location','min_stock','price','stock','source')
+        values=(data.sku,data.barcode,data.name.strip(),data.subtitle,data.author,data.publisher,data.edition,data.publication_year,data.language,data.format,data.pages,data.category,data.keywords,data.description,data.supplier,data.location,data.min_stock,data.price,data.stock,source)
+        c.execute(f"INSERT INTO products({','.join(fields)}) VALUES ({','.join('?' for _ in values)})",values)
         from .stock import record
         record(c,data.sku,u['id'],'import',0,data.stock)
         if data.unit_cost is not None:
@@ -198,7 +200,11 @@ def product_update(sku:str,data:ProductEdit,u=Depends(require('catalog'))):
         if not old: fail('Produto inexistente',404)
         if data.barcode and c.execute('SELECT 1 FROM products WHERE barcode=? AND sku<>? AND deleted=0',(data.barcode,sku)).fetchone(): fail('Código de barras já cadastrado.',409)
         c.execute('UPDATE products SET barcode=?,name=?,price=? WHERE sku=?',(data.barcode,data.name.strip(),data.price,sku))
-        before={k:old[k] for k in ('barcode','name','price')}; after={'barcode':data.barcode,'name':data.name.strip(),'price':data.price}
+        fields=('barcode','name','subtitle','author','publisher','edition','publication_year','language','format','pages','category','keywords','description','supplier','location','min_stock','price')
+        before={k:old[k] for k in fields}; after={k:getattr(data,k) if k!='name' else data.name.strip() for k in fields}
+        c.execute('UPDATE products SET '+','.join(f'{k}=?' for k in fields)+' WHERE sku=?',tuple(after[k] for k in fields)+(sku,))
+        if data.unit_cost is not None:
+            c.execute("INSERT INTO product_costs(sku,unit_cost,origin,reference) VALUES (?,?,?,?) ON CONFLICT(sku) DO UPDATE SET unit_cost=excluded.unit_cost,origin=excluded.origin,reference=excluded.reference WHERE product_costs.fiscal_mills IS NULL",(sku,data.unit_cost,'purchase','Edição manual do catálogo'))
         product_history(c,u['id'],sku,'manual_update',{'before':before,'after':after})
         audit(c,u['id'],'product_updated',{'sku':sku,'before':before,'after':after})
     return {'ok':True}

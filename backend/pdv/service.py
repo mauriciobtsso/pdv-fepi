@@ -105,10 +105,15 @@ def import_catalog(payload,user):
             if unknown: fail('A atualização encontrou códigos novos. A importação foi bloqueada: '+', '.join(unknown[:20]),409)
         for p in payload.products:
             previous=c.execute('SELECT * FROM products WHERE sku=?',(p.sku,)).fetchone()
-            c.execute('''INSERT INTO products(sku,barcode,name,price,stock,source) VALUES (?,?,?,?,?,?) ON CONFLICT(sku) DO UPDATE SET barcode=excluded.barcode,name=excluded.name,price=excluded.price,stock=excluded.stock,source=excluded.source''',(p.sku,p.barcode,p.name,p.price,p.stock,payload.source))
+            fields=('barcode','name','subtitle','author','publisher','edition','publication_year','language','format','pages','category','keywords','description','supplier','location','min_stock','price','stock','source')
+            values=(p.sku,p.barcode,p.name,p.subtitle,p.author,p.publisher,p.edition,p.publication_year,p.language,p.format,p.pages,p.category,p.keywords,p.description,p.supplier,p.location,p.min_stock,p.price,p.stock,payload.source)
+            columns_sql='sku,'+','.join(fields)
+            placeholders=','.join('?' for _ in range(len(values)))
+            updates=','.join(f'{field}=excluded.{field}' for field in fields)
+            c.execute(f'INSERT INTO products({columns_sql}) VALUES ({placeholders}) ON CONFLICT(sku) DO UPDATE SET {updates}',values)
             record(c,p.sku,user['id'],'import',previous['stock'] if previous else 0,p.stock)
-            before={k:previous[k] for k in ('barcode','name','price','stock','source')} if previous else None
-            after={'barcode':p.barcode,'name':p.name,'price':p.price,'stock':p.stock,'source':payload.source}
+            before={k:previous[k] for k in fields if previous} if previous else None
+            after={k:getattr(p,k) for k in fields if k!='source'}|{'source':payload.source}
             product_history(c,user['id'],p.sku,'import_update' if previous else 'import_create',{'before':before,'after':after})
             if p.unit_cost is not None:
                 c.execute("INSERT INTO product_costs(sku,unit_cost,origin,reference) VALUES (?,?,?,?) ON CONFLICT(sku) DO UPDATE SET unit_cost=excluded.unit_cost,origin=excluded.origin,reference=excluded.reference WHERE product_costs.fiscal_mills IS NULL",(p.sku,p.unit_cost,'purchase' if p.unit_cost>0 else 'zero_unverified','Importação de catálogo'))

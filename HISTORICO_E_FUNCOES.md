@@ -920,3 +920,87 @@ Durante a alteração da função de listagem, duas tentativas de substituição
 A lista ainda carrega os produtos que o PDV precisa para venda e consulta. A tabela do catálogo limita a renderização a 50 linhas por página, o que evita uma tabela extensa no DOM. Uma paginação no endpoint poderá reduzir também o tráfego de rede numa etapa futura, se o volume real justificar.
 
 A exclusão é lógica para preservar vendas, movimentos de estoque e auditoria. Não existe exclusão física de dados históricos.
+
+## 2026-12-14 — Reformulação completa do módulo Catálogo
+
+### Pedido
+
+Reformular todo o módulo Catálogo com visão profissional de programação, biblioteconomia e cadastro de produtos. O módulo deve conter os campos necessários para produtos de livraria. Os menus devem seguir a ordem de prioridades. A operação deve ser intuitiva, elegante e simples para voluntários.
+
+### Diagnóstico
+
+O cadastro anterior tinha apenas SKU, ISBN ou código de barras, título, preço, estoque e custo opcional. Faltavam campos bibliográficos e campos de gestão. A tela misturava cadastro, lista, histórico e importação sem uma ficha estruturada. A importação também não oferecia mapeamento para os campos bibliográficos.
+
+### Ações executadas
+
+- Reestruturei a ficha do produto em três blocos de prioridade:
+  - Identificação.
+  - Ficha bibliográfica.
+  - Venda e estoque.
+- Adicionei os campos:
+  - código do produto / SKU;
+  - ISBN / código de barras;
+  - título;
+  - subtítulo;
+  - autor ou autora;
+  - editora;
+  - edição;
+  - ano de publicação;
+  - idioma;
+  - formato e encadernação;
+  - número de páginas;
+  - categoria ou área;
+  - palavras-chave;
+  - sinopse ou descrição;
+  - preço de venda;
+  - custo unitário;
+  - estoque inicial;
+  - estoque mínimo;
+  - fornecedor;
+  - localização física.
+- Mantive o estoque como movimento. A edição do cadastro não altera o saldo sem um movimento registado.
+- Mantive o código como identificador estável.
+- A importação continua a atualizar produtos pelo código.
+- As importações posteriores continuam a bloquear códigos novos.
+- Acrescentei o mapeamento opcional dos novos campos na importação CSV/XLSX.
+- Mantive a primeira importação apta a criar os produtos iniciais.
+- Mantive o histórico de alterações, importações, vendas, estoque, ativação, desativação e exclusão lógica.
+- Mantive a paginação visual de 50 produtos por página.
+- Mantive as ações Editar, Desativar, Reativar, Excluir e Histórico.
+- Organizei a tela com uma ação principal clara: Novo produto.
+- Separei a lista da ficha de cadastro.
+- Melhorei a tabela para mostrar obra, ficha, venda, estoque e ações.
+- Usei textarea para a sinopse.
+- Organizei o menu Catálogo pela prioridade de operação:
+  - Produtos;
+  - Importações;
+  - Exportações.
+- Mantive o grupo recolhível.
+- Preservei a identidade visual FEPI e Livraria Ramiro Gama.
+
+### Decisões de cadastro
+
+O SKU é o identificador estável do ERP. O título, ISBN, autor, editora e demais dados bibliográficos podem ser atualizados. O estoque inicial só aparece no novo cadastro. Alterações futuras de saldo devem passar por importação ou movimento de estoque.
+
+A exclusão continua lógica. O produto sai da lista operacional, mas o histórico permanece para proteger vendas, auditoria e conferência.
+
+### Erros e soluções
+
+A primeira tentativa de atualizar o mapeamento visual da importação encontrou uma âncora diferente da linha real do JSX. A linha foi localizada e atualizada sem alterar o restante do componente.
+
+A primeira execução da migração apresentou aspas incompatíveis no valor padrão do idioma. A definição foi corrigida e passou na compilação Python.
+
+### Testes executados
+
+- Backend completo: 96 aprovados, 2 ignorados.
+- Frontend: 9 aprovados.
+- Build Vite: aprovado; 294 módulos transformados.
+- `git diff --check`: aprovado.
+- Nenhum dado do Neon foi alterado.
+- O Render não foi iniciado nem verificado.
+
+### Riscos
+
+Os campos novos são opcionais, para não bloquear ficheiros antigos do MarketUP. A qualidade do cadastro depende da qualidade dos dados recebidos no ERP.
+
+A lista ainda carrega os produtos que o PDV precisa para venda. A tabela renderiza no máximo 50 linhas por página. Se o catálogo crescer muito, a próxima melhoria recomendada é paginação também no endpoint da API.

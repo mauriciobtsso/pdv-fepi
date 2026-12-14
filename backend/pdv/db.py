@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS roles(name TEXT PRIMARY KEY, permissions TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL REFERENCES roles(name), active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS login_attempts(username TEXT PRIMARY KEY, failures INTEGER NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER REFERENCES users(id), expiry INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS products(sku TEXT PRIMARY KEY, barcode TEXT, name TEXT NOT NULL, price INTEGER NOT NULL CHECK(price>=0), stock INTEGER NOT NULL CHECK(stock>=0), source TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS products(sku TEXT PRIMARY KEY, barcode TEXT, name TEXT NOT NULL, price INTEGER NOT NULL CHECK(price>=0), stock INTEGER NOT NULL CHECK(stock>=0), source TEXT NOT NULL, subtitle TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT '', publisher TEXT NOT NULL DEFAULT '', edition TEXT NOT NULL DEFAULT '', publication_year INTEGER, language TEXT NOT NULL DEFAULT 'Português', format TEXT NOT NULL DEFAULT '', pages INTEGER, category TEXT NOT NULL DEFAULT '', keywords TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', supplier TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '', min_stock INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS registers(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), opened TEXT DEFAULT CURRENT_TIMESTAMP, opening INTEGER NOT NULL, closed TEXT, counted INTEGER);
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_register ON registers(user_id) WHERE closed IS NULL;
 CREATE TABLE IF NOT EXISTS sales(id TEXT PRIMARY KEY, user_id INTEGER REFERENCES users(id), register_id INTEGER REFERENCES registers(id), created TEXT DEFAULT CURRENT_TIMESTAMP, total INTEGER NOT NULL, fingerprint TEXT NOT NULL, mode TEXT NOT NULL);
@@ -218,6 +218,18 @@ def initialize():
         c.execute('CREATE INDEX IF NOT EXISTS product_history_by_sku ON product_history(sku,id)')
         if 'deleted' not in columns(c, 'products'):
             c.execute("ALTER TABLE products ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1))")
+        product_fields={
+            'subtitle':'TEXT NOT NULL DEFAULT ''', 'author':'TEXT NOT NULL DEFAULT ''',
+            'publisher':'TEXT NOT NULL DEFAULT ''', 'edition':'TEXT NOT NULL DEFAULT ''',
+            'publication_year':'INTEGER', 'language':"TEXT NOT NULL DEFAULT 'Português'",
+            'format':'TEXT NOT NULL DEFAULT ''', 'pages':'INTEGER', 'category':'TEXT NOT NULL DEFAULT ''',
+            'keywords':'TEXT NOT NULL DEFAULT ''', 'description':'TEXT NOT NULL DEFAULT ''',
+            'supplier':'TEXT NOT NULL DEFAULT ''', 'location':'TEXT NOT NULL DEFAULT ''',
+            'min_stock':'INTEGER NOT NULL DEFAULT 0'
+        }
+        for field,definition in product_fields.items():
+            if field not in columns(c,'products'):
+                c.execute(f'ALTER TABLE products ADD COLUMN {field} {definition}')
         if "installments" not in columns(c, 'payments'):
             c.execute("ALTER TABLE payments ADD COLUMN installments INTEGER NOT NULL DEFAULT 1 CHECK(installments BETWEEN 1 AND 12)")
         if 'verified_register' not in columns(c, 'sessions'):

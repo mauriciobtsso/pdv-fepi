@@ -499,3 +499,17 @@ select, textarea { color: #16283c; }
 .pagination button { min-height:36px; }
 .history-json { white-space:pre-wrap; overflow:auto; font-size:.78rem; background:#f6f8fa; padding:.6rem; border-radius:8px; }
 @media (max-width:700px) { .product-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .product-actions button { width:100%; } .pagination { justify-content:space-between; } }
+
+/* Ficha completa de produto: campos por prioridade, sem perder a densidade visual. */
+.catalog-toolbar { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+.catalog-primary-actions { display:flex; gap:.35rem; flex-wrap:wrap; }
+.product-form { display:grid; gap:1rem; }
+.product-form-section { border:1px solid var(--ds-line, #d5e0e6); border-radius:12px; padding:.8rem; background:var(--ds-surface, #fff); }
+.product-form-heading { margin-bottom:.6rem; }
+.product-form-heading h3 { margin:.15rem 0; }
+.product-form-heading p { margin:.1rem 0; color:var(--ds-muted, #526478); font-size:.86rem; }
+.product-form .fields { margin:0; }
+.product-form .field-wide { flex:2; min-width:260px; }
+.product-form textarea, .product-form input { width:100%; }
+.product-form-actions { display:flex; gap:.35rem; justify-content:flex-start; }
+.product-form textarea { min-height: 92px; resize: vertical; }

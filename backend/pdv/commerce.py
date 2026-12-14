@@ -107,7 +107,11 @@ def normalize(f):
             if not k: raise ValueError(f'Linha {i}: código vazio')
             lookup=ident(r[m.get('stock_key') or m['sku']])
             if f.stock_file and lookup not in stock: raise ValueError(f'Linha {i}: produto sem correspondência no estoque ({lookup})')
-            out.append(dict(sku=k,name=ident(r[m['name']]),barcode=b,price=number(r[m['price']],100),stock=stock[lookup] if f.stock_file else max(0,number(r[m['stock']],allow_negative=True)),unit_cost=number(r[m['unit_cost']],100) if m.get('unit_cost') else None))
+            def text(key,default=''):
+                return ident(r[m[key]]) if m.get(key) else default
+            def optional_number(key,scale=1):
+                return number(r[m[key]],scale) if m.get(key) and ident(r[m[key]]) else None
+            out.append(dict(sku=k,name=ident(r[m['name']]),barcode=b,subtitle=text('subtitle'),author=text('author'),publisher=text('publisher'),edition=text('edition'),publication_year=optional_number('publication_year'),language=text('language','Português'),format=text('format'),pages=optional_number('pages'),category=text('category'),keywords=text('keywords'),description=text('description'),supplier=text('supplier'),location=text('location'),min_stock=optional_number('min_stock') or 0,price=number(r[m['price']],100),stock=stock[lookup] if f.stock_file else max(0,number(r[m['stock']],allow_negative=True)),unit_cost=number(r[m['unit_cost']],100) if m.get('unit_cost') else None))
         if len({p['sku'] for p in out})!=len(out): raise ValueError('SKU repetido')
         bs=[p['barcode'] for p in out if p['barcode']]
         if len(set(bs))!=len(bs): raise ValueError('Código de barras duplicado; corrija a exportação')
