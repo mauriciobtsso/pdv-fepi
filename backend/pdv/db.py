@@ -63,7 +63,7 @@ class PostgresCursor:
         self._cursor.execute(sql, params)
         if match and match.group(1).lower() in self._returning_tables:
             row = self._cursor.fetchone()
-            self._inserted_id = row[0] if row else None
+            self._inserted_id = (row['id'] if hasattr(row, 'keys') else row[0]) if row else None
         return self
 
     def executemany(self, sql, seq):

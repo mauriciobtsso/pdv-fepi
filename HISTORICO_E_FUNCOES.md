@@ -281,3 +281,35 @@ Converter as ocorrências SQLite do código cloud, criar uma branch Neon de homo
 
 - O staging está público. Login, venda, caixa, estoque, reinício e layout responsivo ainda precisam de uma validação E2E completa.
 - A região Oregon pode não ser a mais próxima dos utilizadores em Portugal ou no Brasil. Não alterei a região sem instrução específica.
+
+## 2026-12-14 — Reset de acesso da homologação
+
+### Pedido executado
+
+Resetar a palavra-passe do utilizador administrador apenas na branch Neon de homologação.
+
+### Ações executadas
+
+- Atualizei a palavra-passe do utilizador `admin` somente na branch `homologacao-pdv-fepi`.
+- Validei o hash com a política existente do projeto.
+- Não alterei a branch Neon `production`.
+
+### Erro encontrado
+
+- O login no Render devolveu HTTP 500 depois do reset.
+- O log mostrou `KeyError: 0` no `PostgresCursor` ao ler uma linha `RETURNING id` com `dict_row`.
+
+### Solução
+
+- O cursor agora lê `row['id']` quando o driver devolve uma linha por nome.
+- Mantive a leitura por posição para cursores que devolvem tuplos.
+
+### Testes
+
+- 28 testes críticos aprovados.
+- Inclui o teste do cursor PostgreSQL, vendas, exportações e lucro.
+- Compilação Python aprovada.
+
+### Risco pendente
+
+- O Render precisa concluir o novo deploy antes de repetir a validação pública do login.
