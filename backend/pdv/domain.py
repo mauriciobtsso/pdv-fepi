@@ -6,6 +6,7 @@ class Login(BaseModel):
     username: str = Field(min_length=1,max_length=100)
     password: str = Field(min_length=1,max_length=256)
     terminal_code: str = Field(default="SEDE-01",min_length=2,max_length=30,pattern=r"^[A-Z0-9_-]+$")
+    takeover: bool = False
 class Line(BaseModel):
     sku: str
     quantity: int = Field(gt=0,le=10000)

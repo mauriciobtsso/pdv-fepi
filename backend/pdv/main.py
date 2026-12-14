@@ -143,8 +143,10 @@ def login(data:Login,request:Request):
                 from .mobile import mobile_request
                 c.execute('INSERT INTO sessions(token_hash,user_id,expiry,terminal_code,mobile) VALUES (?,?,?,?,?)',(digest(token),row['id'],now+8*3600,data.terminal_code,int(mobile_request(request) or term['mobile_only'])))
                 from .presence import claim
-                claim(c,digest(token),data.device_id,data.terminal_code,row['id'],request.client.host if request.client else None,request.headers.get('user-agent',''),now)
-                audit(c,row['id'],'login',{})
+                other=claim(c,digest(token),data.device_id,data.terminal_code,row['id'],request.client.host if request.client else None,request.headers.get('user-agent',''),now,takeover=data.takeover)
+                if other:
+                    fail({'code':'terminal_busy','message':'PDV já está aberto neste terminal ou navegador.','terminal_code':other['terminal_code'],'username':other['username'],'started':other['started'],'same_device':other['same_device']},409)
+                audit(c,row['id'],'login',{'takeover':bool(data.takeover)})
     if error:fail(*error)
     return {'token':token}
 @app.post('/api/logout')

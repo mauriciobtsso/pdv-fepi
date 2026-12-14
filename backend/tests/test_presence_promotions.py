@@ -99,3 +99,21 @@ def test_remote_launcher_requires_https():
     assert validate_remote_url('https://pdv.example.org:8443')=='https://pdv.example.org:8443/'
     for invalid in ['http://pdv.example.org','https://user:password@pdv.example.org','https://localhost','https://pdv.example.org/?token=secret','https://pdv.example.org:99999']:
         with pytest.raises(ValueError):validate_remote_url(invalid)
+
+def test_login_conflict_reports_operator_and_takeover(client):
+    assert client.post('/api/terminals',json={'code':'FEIRA-09','name':'Feira 9'}).status_code==200
+    first=login(client,'admin','FEIRA-09','device_conflict_0001');assert first.status_code==200,first.text
+    busy=login(client,'admin','FEIRA-09','device_conflict_0002')
+    assert busy.status_code==409
+    detail=busy.json()['detail']
+    assert detail['code']=='terminal_busy' and detail['username']=='admin'
+    assert detail['terminal_code']=='FEIRA-09' and detail['same_device'] is False
+    assert 'message' in detail
+    # A refused login must not create a new session.
+    assert client.get('/api/me',headers=auth(first)).status_code==200
+    takeover=client.post('/api/login',json={'username':'admin','password':'Test9!admin','terminal_code':'FEIRA-09','device_id':'device_conflict_0002','takeover':True})
+    assert takeover.status_code==200,takeover.text
+    assert client.get('/api/me',headers=auth(first)).status_code==401
+    assert client.post('/api/presence/heartbeat',json={},headers=auth(takeover)).json()['active']==1
+    with db.connection() as c:
+        assert c.execute("SELECT count(*) FROM audit WHERE event='terminal_takeover'").fetchone()[0]==1

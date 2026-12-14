@@ -465,3 +465,72 @@ Publicar a correção da importação MarketUP e do cadastro manual de produtos.
 
 - A validação pública confirma a resposta HTTP e a presença dos textos no bundle. Não substitui um teste manual completo no navegador com login e dados reais.
 - Nenhum dado do Neon foi alterado nesta publicação.
+
+## 2026-12-14 — Login simples, tela inicial clara e troca de operador
+
+### Pedido
+
+Simplificar a caixa de login, que tinha informação a mais. Deixar claro o que fazer na tela após o login, porque os voluntários têm pouca familiaridade com tecnologia. No login do terminal, quando o sistema identifica que já existe sessão, dar a opção de sair e entrar com o usuário atual, ou não sair.
+
+### Diagnóstico
+
+A tela de login tinha quatro blocos: texto longo de boas-vindas, formulário, cadastro de operador e recuperação de senha. O bloco de ajuda mostrava todos os campos de uma vez, porque a regra genérica `form{display:grid}` anulava o estado fechado do elemento `details`. Isso valia para toda a aplicação.
+
+Depois do login, a página inicial abria direto na venda. Duas barras técnicas de estado (MarketUP e contagem de PDVs) e uma etiqueta "CONTINGÊNCIA LOCAL" apareciam no topo. O menu tinha 12 itens com nomes longos.
+
+O login recusava o segundo acesso ao mesmo terminal com a mensagem "PDV já está aberto neste terminal ou navegador". Não mostrava quem estava na sessão e não oferecia escolha.
+
+### Ações executadas
+
+- Criei `frontend/src/login.jsx` com uma tela por objetivo.
+- A tela de entrada mostra só usuário, senha e o botão Entrar.
+- O código do PDV ficou recolhido em "Onde estou atendendo".
+- Cadastro de operador, recuperação de senha e link do portal ficaram em "Precisa de ajuda?".
+- Criei `frontend/src/login-helpers.js` com os textos de erro e de conflito.
+- Criei `frontend/src/home.jsx` com a tela Início.
+- A tela Início mostra o próximo passo: caixa fechado, caixa aberto ou modo gestão.
+- A tela Início mostra quatro ações grandes: Vender, Consultar um livro, Caixa e Clientes.
+- As demais tarefas ficam em "Outras tarefas".
+- Adicionei Início ao menu e passei a abrir essa tela após a conferência do caixa.
+- Encurtei os nomes do menu: Venda, Caixa, Consulta, Custos, Usuários e Serviços.
+- Retirei do topo as barras técnicas e a etiqueta de contingência.
+- Mantive um aviso simples quando o modo é demonstração.
+- Guardei a sessão em `sessionStorage` para sobreviver a uma atualização da página.
+- Ao recarregar, o sistema mostra "Você já está conectado" com dois botões: "Continuar como <usuário>" e "Sair e entrar com outra pessoa".
+- O servidor passa a devolver o nome do operador e a hora de início quando o PDV está ocupado.
+- A tela mostra "Este PDV já está aberto" com dois botões: "Encerrar a sessão e entrar" e "Não entrar agora".
+- A troca de operador grava o evento de auditoria `terminal_takeover`.
+- Corrigi a regra global para que blocos `details` fechados não ocupem espaço.
+- Reforcei a borda dos campos do login e acrescentei a dica "Digite o valor contado para continuar".
+- Troquei o texto "Etapa 2 de 2" por "Conferência do caixa".
+
+### Testes executados
+
+- Suíte completa do backend: 96 aprovados, 2 ignorados e 1 aviso conhecido.
+- Testes do frontend: 9 aprovados, sendo 4 novos para as mensagens do login.
+- Build Vite: aprovado, 294 módulos transformados.
+- `git diff --check`: aprovado.
+- Teste visual no navegador, em modo demonstração:
+  - Login simplificado.
+  - Abertura e conferência do caixa.
+  - Tela Início com as ações.
+  - Recarga da página com a opção de continuar a sessão.
+  - Segundo acesso ao mesmo PDV com o aviso de terminal ocupado.
+  - Troca de operador pela tela.
+  - Tela de venda sem alterações.
+
+### Erros encontrados e soluções
+
+O conteúdo dos blocos de ajuda aparecia fora do cartão de login. A causa era a regra `form{display:grid}` da folha antiga, que anulava o estado fechado do `details`. A correção foi `details:not([open]) > *:not(summary){display:none!important}` no design system.
+
+O comando `node --test tests/` falhou porque a versão do Node não aceita uma pasta como argumento. Usei `node --test "tests/*.test.mjs"`.
+
+### Riscos
+
+A troca de operador é permitida a qualquer usuário que acerte a senha no mesmo PDV. O evento fica na auditoria. O caixa não fecha.
+
+A sessão guardada vale por separador do navegador. Ao fechar o separador, o usuário entra novamente.
+
+O botão "Continuar" depende da sessão ainda válida. O sistema mantém a sessão viva enquanto mostra a pergunta.
+
+Nenhum dado do Neon foi alterado.

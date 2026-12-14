@@ -11,16 +11,29 @@ CREATE INDEX IF NOT EXISTS presence_device ON terminal_presence(device_id,last_s
 def iso(v):return datetime.fromtimestamp(v,timezone.utc).isoformat() if v is not None else None
 def active(c,now):
     return c.execute('''SELECT p.* FROM terminal_presence p JOIN sessions s ON s.token_hash=p.session_hash JOIN users u ON u.id=p.user_id WHERE p.ended IS NULL AND p.last_seen>? AND s.expiry>? AND u.active=1''',(now-TTL,now)).fetchall()
-def claim(c,session_hash,device,terminal,user,ip,ua,now):
+def busy(c,now,terminal,device):
+    """Return the session that blocks this terminal or browser, with a safe summary."""
     for p in active(c,now):
-        if p['terminal_code']==terminal or (device and p['device_id']==device):fail('PDV já está aberto neste terminal ou navegador. Utilize a sessão existente ou encerre-a. Se perdeu a conexão, aguarde até 2 minutos.',409)
-    if not device:return  # compatibility for older integrations; current UI always registers
+        if p['terminal_code']==terminal or (device and p['device_id']==device):
+            row=c.execute('SELECT username FROM users WHERE id=?',(p['user_id'],)).fetchone()
+            return {'terminal_code':p['terminal_code'],'username':row['username'] if row else 'outro operador','started':iso(p['started']),'last_seen':iso(p['last_seen']),'same_device':bool(device and p['device_id']==device),'session_hash':p['session_hash']}
+    return None
+def claim(c,session_hash,device,terminal,user,ip,ua,now,takeover=False):
+    """Register the session. Without takeover, return the blocking session for a clear message."""
+    other=busy(c,now,terminal,device)
+    if other:
+        if not takeover:return other
+        c.execute('UPDATE terminal_presence SET ended=? WHERE session_hash=? AND ended IS NULL',(now,other['session_hash']))
+        c.execute('DELETE FROM sessions WHERE token_hash=?',(other['session_hash'],))
+        audit(c,user,'terminal_takeover',{'terminal':terminal,'previous_user':other['username']})
+    if not device:return None  # compatibility for older integrations; current UI always registers
     # Revoke expired leases for the same terminal/device, but never close their cash registers.
     stale=c.execute('SELECT session_hash FROM terminal_presence WHERE ended IS NULL AND (terminal_code=? OR device_id=?)',(terminal,device)).fetchall()
     for s in stale:
         c.execute('UPDATE terminal_presence SET ended=? WHERE session_hash=?',(now,s[0]));c.execute('DELETE FROM sessions WHERE token_hash=?',(s[0],))
     c.execute('INSERT INTO terminal_presence VALUES (?,?,?,?,?,?,?,?,NULL)',(session_hash,device,terminal,user,ip,ua[:300],now,now))
     audit(c,user,'terminal_connected',{'terminal':terminal,'device_id':device,'ip':ip})
+    return None
 def verify(c,session_hash,terminal,now=None):
     now=int(time.time()) if now is None else now
     if not c.execute('SELECT 1 FROM terminals WHERE code=? AND active=1',(terminal,)).fetchone():fail('PDV desativado. Entre novamente em um terminal autorizado.',409)
