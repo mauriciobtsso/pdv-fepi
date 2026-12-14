@@ -457,3 +457,25 @@ select, textarea { color: #16283c; }
 .dashboard-actions .secondary-action:hover:not(:disabled) { background: var(--surface-hover, #e9f1f7); color: var(--ds-ink, #172b40); }
 @media (max-width: 900px) { .dashboard-actions .home-grid, .dashboard-actions .home-grid-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .dashboard-hero, .dashboard-mode, .dashboard-cash { align-items: flex-start; } .dashboard-mode button, .dashboard-cash button { width: 100%; } .dashboard-actions .home-grid, .dashboard-actions .home-grid-secondary { grid-template-columns: 1fr; } }
+
+/* Catálogo v2: separar atualização, importação e consulta. */
+.catalog-page { display: grid; gap: .8rem; }
+.catalog-intro { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: .9rem 1rem; }
+.catalog-intro h2 { margin: .2rem 0 .15rem; }
+.catalog-intro p { max-width: 680px; margin: 0; }
+.catalog-guide { display: flex; flex-wrap: wrap; gap: .45rem; }
+.catalog-guide span { display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .55rem; border: 1px solid var(--line); border-radius: 999px; color: var(--ds-muted, #627487); font-size: .76rem; white-space: nowrap; }
+.catalog-guide b { display: grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--ds-teal, #2ca6a4); color: #fff; font-size: .7rem; }
+.catalog-block { display: grid; gap: .45rem; }
+.catalog-block-heading { padding: 0 .15rem; }
+.catalog-block-heading h3 { margin: .15rem 0 .1rem; font-size: 1rem; }
+.catalog-block-heading p { margin: 0; color: var(--ds-muted, #627487); font-size: .8rem; }
+.catalog-block > .card:only-child { margin-top: 0; }
+.catalog-page .catalog-block > .card { margin-top: 0; }
+.catalog-page .section-heading { align-items: center; }
+.catalog-page .product-create-form { margin: .8rem 0; padding: .8rem; }
+.catalog-page .table-wrap { max-height: 620px; overflow: auto; }
+.catalog-page table { font-size: .82rem; }
+.catalog-page th { position: sticky; top: 0; z-index: 1; }
+.catalog-page .catalog-block-heading + .card h2 { font-size: 1rem; }
+@media (max-width: 700px) { .catalog-intro { align-items: flex-start; } .catalog-guide { width: 100%; } .catalog-guide span { flex: 1 1 140px; } }

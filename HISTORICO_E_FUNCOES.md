@@ -764,3 +764,49 @@ O dashboard anterior misturava a saudação, o caixa e as ações numa sequênci
 O dashboard mostra apenas as tarefas permitidas pelo perfil atual. Um operador sem determinada permissão não vê o botão correspondente.
 
 O Render não foi iniciado nem verificado nesta etapa.
+
+## 2026-12-14 — Catálogo organizado e produtos importados visíveis
+
+### Pedido
+
+Organizar a tela Catálogo. Separar cada tarefa. Mostrar uma descrição pequena para cada área. Mostrar também a lista de produtos, porque houve uma importação e os produtos não estavam a aparecer.
+
+### Diagnóstico
+
+A página juntava o acervo inicial, a atualização completa do MarketUP, a importação flexível e o catálogo local sem uma sequência visual clara.
+
+A lista local usava `useProductFilters`. Quando não havia pesquisa nem filtro, `queryProducts` devolvia uma lista vazia. Por isso, os produtos importados só apareciam depois de uma pesquisa ou de um filtro.
+
+### Ações executadas
+
+- Criei um cabeçalho de catálogo com o fluxo em três passos:
+  1. Atualizar MarketUP.
+  2. Importar planilha.
+  3. Consultar produtos.
+- Separei visualmente o acervo inicial.
+- Separei a atualização completa com os três XLSX do mesmo lote.
+- Separei a importação flexível com mapeamento de colunas.
+- Separei a consulta local dos produtos do PDV.
+- Acrescentei pequenas descrições para cada área.
+- Alterei o catálogo local para mostrar todos os produtos quando não existe pesquisa ou filtro.
+- Mantive pesquisa, filtros por editora, categoria e disponibilidade.
+- Mostrei a contagem de produtos carregados quando a lista está sem filtro.
+- Adicionei uma área com rolagem para listas grandes.
+- Mantive o layout responsivo e os botões no padrão compacto do dashboard.
+
+### Resultado
+
+Depois de uma importação bem-sucedida, os produtos são atualizados pelo `refresh()` e aparecem automaticamente na lista local. O utilizador não precisa de pesquisar para confirmar que a importação foi carregada.
+
+### Testes executados
+
+- Build Vite: aprovado; 294 módulos transformados.
+- Testes do frontend: 9 aprovados.
+- `git diff --check`: aprovado.
+- Nenhum dado do Neon foi alterado.
+
+### Riscos
+
+A lista inicial pode ser grande. Por isso, a tabela tem altura máxima e rolagem. A pesquisa e os filtros continuam disponíveis.
+
+O Render não foi iniciado nem verificado nesta etapa.
