@@ -137,3 +137,12 @@
   :root:not([data-theme="blue"]) .layout aside { padding: 10px; }
   :root:not([data-theme="blue"]) .login .card { border-radius: 20px; }
 }
+
+
+/* Catálogo: ações explícitas e feedback de importação. */
+.section-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.section-heading h2 { margin-bottom:4px; }
+.product-create-form { margin:16px 0; padding:16px; border:1px solid var(--ds-line, var(--line)); border-radius:14px; background:var(--ds-surface-soft, var(--surface-soft)); }
+.import-progress { display:grid; gap:8px; margin-top:14px; padding:12px 14px; border:1px solid var(--ds-line, var(--line)); border-radius:12px; background:var(--ds-surface-soft, var(--surface-soft)); color:var(--ds-ink, var(--ink)); }
+.import-progress progress { width:100%; height:12px; accent-color:var(--ds-teal, var(--accent)); }
+.import-progress span { font-size:.9rem; font-weight:650; }

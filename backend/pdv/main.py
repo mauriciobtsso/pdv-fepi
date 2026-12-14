@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from .db import connection, initialize, verify_password, hash_password, PERMISSIONS, DB
-from .domain import Login, Sale, Amount, Catalog, Role, User, UserUpdate, Reconcile, CashCount, CashMovement
+from .domain import Login, Sale, Amount, Catalog, Product, Role, User, UserUpdate, Reconcile, CashCount, CashMovement
 from .service import checkout, import_catalog, audit, fail, mode
 from . import cash as till
 
@@ -173,6 +173,21 @@ def product_consignment_locations(sku:str,u=Depends(current_user)):
     with connection() as c: return locations(c,sku,'catalog' in u['permissions'])
 @app.post('/api/catalog/import')
 def catalog(data:Catalog,u=Depends(require('catalog'))): return import_catalog(data,u)
+@app.post('/api/catalog/product')
+def catalog_product(data:Product,u=Depends(require('catalog'))):
+    with connection(True) as c:
+        if c.execute('SELECT 1 FROM products WHERE sku=?',(data.sku,)).fetchone():
+            fail('SKU já cadastrado. Use outro identificador.',409)
+        if data.barcode and c.execute('SELECT 1 FROM products WHERE barcode=?',(data.barcode,)).fetchone():
+            fail('Código de barras já cadastrado.',409)
+        source='demo' if mode(c)=='demo' else 'marketup_export'
+        c.execute('INSERT INTO products(sku,barcode,name,price,stock,source) VALUES (?,?,?,?,?,?)',(data.sku,data.barcode,data.name.strip(),data.price,data.stock,source))
+        from .stock import record
+        record(c,data.sku,u['id'],'import',0,data.stock)
+        if data.unit_cost is not None:
+            c.execute("INSERT INTO product_costs(sku,unit_cost,origin,reference) VALUES (?,?,?,?) ON CONFLICT(sku) DO UPDATE SET unit_cost=excluded.unit_cost,origin=excluded.origin,reference=excluded.reference",(data.sku,data.unit_cost,'purchase','Cadastro manual'))
+        audit(c,u['id'],'product_created',{'sku':data.sku,'source':source})
+    return {'created':True,'sku':data.sku}
 @app.put('/api/catalog/{sku}/active')
 def product_active(sku:str,active:bool,u=Depends(require('catalog'))):
     with connection(True) as c:

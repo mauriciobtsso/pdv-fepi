@@ -383,3 +383,58 @@ O comando inicial `npm test --if-present` foi executado na raiz. A raiz não pos
 ### Erro de manutenção do histórico
 
 Durante o registo dos resultados, uma escrita sem modo de anexação substituiu o conteúdo completo do histórico em duas ocasiões. A causa foi o uso do modo de escrita padrão em vez do modo de anexação. Restaurei o ficheiro a partir do commit anterior, reapliquei os blocos no fim e conferi o total de linhas. O commit corrigido preserva o histórico completo. O frontend não foi afetado.
+
+
+## 2026-12-14 — Correção da importação de produtos MarketUP
+
+### Pedido recebido
+
+O arquivo `Produtos3.xlsx`, exportado pelo MarketUP, falhava com a mensagem `Arquivo inválido: Cabeçalhos vazios ou duplicados`. A tela Catálogo não permitia cadastrar produtos, não tinha botão claro de importação e não mostrava o progresso.
+
+### Diagnóstico do arquivo
+
+A planilha tem a aba `Plan 1`, 2.370 linhas de produtos e 39 cabeçalhos válidos. O arquivo também contém uma 40ª coluna vazia no fim. O parser tratava essa coluna final como erro. A planilha usa os nomes oficiais do MarketUP, como `Código de Barras`, `Descrição`, `Preço de Custo`, `Preço Venda Varejo` e `Quantidade em Estoque`.
+
+Foram encontrados 12 registros com estoque `-1`. O banco do PDV não aceita estoque negativo.
+
+### Ações executadas
+
+- Ajustei o parser para remover somente colunas vazias no fim da linha de cabeçalho.
+- Mantive a rejeição de cabeçalhos vazios no meio e de cabeçalhos duplicados.
+- Mantive o preenchimento seguro de linhas menores que o cabeçalho.
+- Adicionei mapeamento automático para os nomes oficiais do MarketUP.
+- Adicionei leitura opcional do preço de custo.
+- Converti saldos negativos do MarketUP para estoque zero antes da gravação local.
+- Adicionei o endpoint `POST /api/catalog/product` para cadastro manual.
+- O cadastro manual valida SKU duplicado e código de barras duplicado.
+- O cadastro manual grava o movimento inicial de estoque e a auditoria.
+- Adicionei o botão `Preparar arquivo`.
+- Adicionei o botão `Preparar estoque` para arquivos separados.
+- Mantive a conferência antes da aplicação.
+- Adicionei uma barra de progresso com as etapas de leitura, conferência e aplicação.
+- Adicionei o botão `Cadastrar produto` na tela Catálogo.
+- Adicionei formulário para SKU, código de barras, nome, preço, estoque inicial e custo.
+
+### Testes
+
+- Parser com o arquivo real: 39 cabeçalhos e 2.370 produtos lidos.
+- Parser com estoque negativo: valor convertido para zero.
+- Testes de PDV e comércio: 23 aprovados.
+- Suíte completa backend: 95 aprovados, 2 ignorados e 1 aviso conhecido.
+- Testes frontend: 5 aprovados.
+- Build Vite: aprovado, 291 módulos transformados.
+- `git diff --check`: aprovado.
+
+### Erros encontrados e soluções
+
+O primeiro teste isolado de `test_commerce.py` não encontrou o fixture `client`. Executei os testes junto com `test_pdv.py`, que fornece o fixture, e obtive 23 aprovações.
+
+Durante a edição, duas escritas sem modo de anexação substituíram temporariamente o arquivo de teste e a folha de design system. Restaurei ambos a partir do Git e reapliquei somente os novos blocos em modo de anexação. O conteúdo original foi preservado. O erro foi registrado para evitar repetição.
+
+### Riscos
+
+O progresso exibido é por etapas do pedido HTTP. Não é um percentual de linhas processadas no servidor. Uma futura versão pode usar uma fila de importação e consulta de progresso real para arquivos muito grandes.
+
+Saldos negativos são convertidos para zero. O usuário deve revisar esses itens na conferência do MarketUP.
+
+A importação continua a substituir ou atualizar o catálogo conforme as regras atuais. Nenhum dado do Neon foi alterado nesta etapa.

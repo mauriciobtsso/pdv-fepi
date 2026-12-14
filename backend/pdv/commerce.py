@@ -75,18 +75,21 @@ def table(f):
         else: raise ValueError('Use CSV ou XLSX (converta XLS no Excel)')
         if not rows or len(rows)>50001: raise ValueError('Arquivo vazio ou superior a 50 mil linhas')
         headers=[str(x or '').strip() for x in rows[0]]
-        if not all(headers) or len(set(headers))!=len(headers): raise ValueError('Cabeçalhos vazios ou duplicados')
-        return headers,[dict(zip(headers,r)) for r in rows[1:] if any(x is not None and str(x).strip() for x in r)]
+        while headers and not headers[-1]: headers.pop()
+        if not headers or len(set(headers))!=len(headers): raise ValueError('Cabeçalhos vazios ou duplicados')
+        width=len(headers)
+        clean_rows=[list(r[:width])+[None]*max(0,width-len(r)) for r in rows[1:]]
+        return headers,[dict(zip(headers,r)) for r in clean_rows if any(x is not None and str(x).strip() for x in r)]
     except Exception as e: fail('Arquivo inválido: '+str(e),422)
 
 def ident(v):
     if isinstance(v,float) and v.is_integer(): return str(int(v))
     return str(v if v is not None else '').strip()
-def number(v,scale=1):
+def number(v,scale=1,allow_negative=False):
     s=ident(v).replace('R$','').replace(' ','')
     if ',' in s: s=s.replace('.','').replace(',','.')
     n=Decimal(s)*scale
-    if not n.is_finite() or n<0 or n!=n.to_integral_value(): raise ValueError('Valor inválido ou fracionário')
+    if not n.is_finite() or (not allow_negative and n<0) or n!=n.to_integral_value(): raise ValueError('Valor inválido ou fracionário')
     return int(n)
 def normalize(f):
     _,rows=table(f); m=f.mapping; stock={}
@@ -95,7 +98,7 @@ def normalize(f):
             _,srows=table(f.stock_file); sm=f.stock_mapping or {}
             for r in srows:
                 if sm.get('location') and ident(r[sm['location']])!=f.stock_location: continue
-                k=ident(r[sm['sku']]); qty=number(r[sm['stock']]);
+                k=ident(r[sm['sku']]); qty=max(0,number(r[sm['stock']],allow_negative=True));
                 if not k or k in stock: raise ValueError('Estoque: chave vazia ou repetida; selecione um único local e uma linha por produto')
                 stock[k]=qty
         out=[]
@@ -104,7 +107,7 @@ def normalize(f):
             if not k: raise ValueError(f'Linha {i}: código vazio')
             lookup=ident(r[m.get('stock_key') or m['sku']])
             if f.stock_file and lookup not in stock: raise ValueError(f'Linha {i}: produto sem correspondência no estoque ({lookup})')
-            out.append(dict(sku=k,name=ident(r[m['name']]),barcode=b,price=number(r[m['price']],100),stock=stock[lookup] if f.stock_file else number(r[m['stock']])))
+            out.append(dict(sku=k,name=ident(r[m['name']]),barcode=b,price=number(r[m['price']],100),stock=stock[lookup] if f.stock_file else max(0,number(r[m['stock']],allow_negative=True)),unit_cost=number(r[m['unit_cost']],100) if m.get('unit_cost') else None))
         if len({p['sku'] for p in out})!=len(out): raise ValueError('SKU repetido')
         bs=[p['barcode'] for p in out if p['barcode']]
         if len(set(bs))!=len(bs): raise ValueError('Código de barras duplicado; corrija a exportação')

@@ -44,3 +44,23 @@ def test_member_restricted(client):
     r=client.post('/api/login',json={'username':'operator','password':'Oper9!test'});client.headers['Authorization']='Bearer '+r.json()['token']
     assert client.get('/api/members/dues?q=teste').status_code==403
     assert client.get('/api/customers').status_code==403
+
+
+def test_marketup_xlsx_accepts_trailing_empty_column_and_negative_stock(client):
+    from io import BytesIO
+    from openpyxl import Workbook
+    headers=['Código de Barras','Tipo de Produto','Descrição','Preço de Custo','Preço Venda Varejo','Quantidade em Estoque','']
+    wb=Workbook(); ws=wb.active; ws.append(headers); ws.append(['001234','Produto','Livro de teste',10,25,-1,'']); raw=BytesIO(); wb.save(raw)
+    import base64
+    data={'filename':'Produtos3.xlsx','content':base64.b64encode(raw.getvalue()).decode()}
+    assert client.post('/api/marketup/headers',json=data).json()['headers'][-1]=='Quantidade em Estoque'
+    mapped=data|{'mapping':{'sku':'Código de Barras','name':'Descrição','barcode':'Código de Barras','price':'Preço Venda Varejo','stock':'Quantidade em Estoque','unit_cost':'Preço de Custo'}}
+    preview=client.post('/api/marketup/import',json=mapped);assert preview.status_code==200,preview.text
+    assert preview.json()['sample'][0]['stock']==0
+
+def test_manual_catalog_product(client):
+    r=client.post('/api/catalog/product',json={'sku':'MANUAL-01','barcode':'001999','name':'Produto manual','price':1250,'stock':3,'unit_cost':500})
+    assert r.status_code==200,r.text
+    product=next(p for p in client.get('/api/products').json() if p['sku']=='MANUAL-01')
+    assert product['price']==1250 and product['stock']==3
+    assert client.post('/api/catalog/product',json={'sku':'MANUAL-01','name':'Duplicado','price':1,'stock':0}).status_code==409
