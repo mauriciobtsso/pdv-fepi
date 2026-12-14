@@ -20,6 +20,13 @@ def payment_order(alias='p'):
     column='id' if POSTGRES else 'rowid'
     return f'{alias}.{column}' if alias else column
 
+class HybridRow(dict):
+    """Allow existing SQLite-style positional access on PostgreSQL rows."""
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return tuple(self.values())[key]
+        return super().__getitem__(key)
+
 def hash_password(password, salt=None):
     salt = salt or secrets.token_hex(16)
     return salt + ':' + hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1).hex()
@@ -80,13 +87,14 @@ class PostgresCursor:
         return self
 
     def fetchone(self):
-        return self._cursor.fetchone()
+        row=self._cursor.fetchone()
+        return HybridRow(row) if isinstance(row, dict) else row
 
     def fetchall(self):
-        return self._cursor.fetchall()
+        return [HybridRow(row) if isinstance(row, dict) else row for row in self._cursor.fetchall()]
 
     def __iter__(self):
-        return iter(self._cursor)
+        return iter(HybridRow(row) if isinstance(row, dict) else row for row in self._cursor)
 
     @property
     def rowcount(self):
