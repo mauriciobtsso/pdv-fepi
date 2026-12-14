@@ -257,3 +257,27 @@ Converter as ocorrências SQLite do código cloud, criar uma branch Neon de homo
 - O login, a venda real, a persistência após reinício e a responsividade ainda precisam de validação E2E no staging.
 - O Docker não foi validado localmente porque não está instalado.
 - O serviço Render ainda não foi criado.
+
+## 2026-12-14 — Render staging
+
+### Ações executadas
+
+- Publiquei a branch Git `chore/preparacao-neon-render` no repositório GitHub.
+- Criei o serviço Render `pdv-fepi-staging` no workspace autorizado.
+- Configurei o runtime Docker com `./Dockerfile` e o contexto na raiz do repositório.
+- Configurei a branch Git de staging e o deploy automático.
+- Configurei `DATABASE_URL` como variável secreta do Render, apontando para a branch Neon de homologação.
+- Configurei `PDV_MODE=demo` para o ambiente de staging.
+- Usei o plano free e a região Oregon, valores aceites pela integração Render.
+
+### Validação
+
+- Build Render: concluído com sucesso.
+- Serviço: disponível em `https://pdv-fepi-staging.onrender.com`.
+- Endpoint público `/health`: HTTP 200, estado `ok`.
+- Nenhum deploy de produção foi iniciado.
+
+### Riscos pendentes
+
+- O staging está público. Login, venda, caixa, estoque, reinício e layout responsivo ainda precisam de uma validação E2E completa.
+- A região Oregon pode não ser a mais próxima dos utilizadores em Portugal ou no Brasil. Não alterei a região sem instrução específica.
