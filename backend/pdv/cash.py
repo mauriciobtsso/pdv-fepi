@@ -51,11 +51,13 @@ def open_register(data,u):
         from .terminals import get
         t=get(c,terminal)
         if c.execute('SELECT 1 FROM registers WHERE closed IS NULL AND (terminal_code=? OR user_id=?)',(terminal,u['id'])).fetchone():fail('Já existe caixa aberto neste PDV ou para este operador.')
-        p=previous(c,terminal); baseline=p['counted'] if p else None
-        diff=discrepancy(data.amount,baseline,data.reason)
-        rid=c.execute('INSERT INTO registers(user_id,opening,previous_id,opening_reference,opening_reason,terminal_code,terminal_name,event_name,event_discount_bps,opening_ip,terminal_mac) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id',(u['id'],data.amount,p['id'] if p else None,baseline,data.reason.strip(),terminal,t['name'],t['event'],t['discount_bps'],u.get('device_ip'),t['mac'])).fetchone()[0]
+        p=previous(c,terminal)
+        # A troca de plantão pode alterar o dinheiro físico disponível. O valor
+        # contado na abertura é a nova base. O último fechamento fica apenas
+        # como histórico e não bloqueia a abertura.
+        rid=c.execute('INSERT INTO registers(user_id,opening,previous_id,opening_reference,opening_reason,terminal_code,terminal_name,event_name,event_discount_bps,opening_ip,terminal_mac) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id',(u['id'],data.amount,p['id'] if p else None,None,data.reason.strip(),terminal,t['name'],t['event'],t['discount_bps'],u.get('device_ip'),t['mac'])).fetchone()[0]
         verify_session(c,u,rid)
-        audit(c,u['id'],'cash_open',{'register_id':rid,'amount':data.amount,'previous_id':p['id'] if p else None,'reference':baseline,'difference':diff if p else None,'reason':data.reason.strip()})
+        audit(c,u['id'],'cash_open',{'register_id':rid,'amount':data.amount,'previous_id':p['id'] if p else None,'reference':None,'difference':None,'reason':data.reason.strip()})
     return context(u['id'],u.get('terminal_code','SEDE-01'))['current']
 
 
@@ -116,7 +118,7 @@ def run_audit():
             if sum(r['closed'] is None and r['terminal_code']==t for r in registers)>1: flag('multiple_open:'+t,'Caixas simultâneos no mesmo PDV',{'terminal':t})
         for r in registers:
             rid=r['id']; t=totals(c,r); expected=t['expected']
-            if r['previous_id'] is not None:
+            if r['previous_id'] is not None and r['opening_reference'] is not None:
                 p=c.execute('SELECT counted FROM registers WHERE id=?',(r['previous_id'],)).fetchone()
                 if not p or p['counted']!=r['opening_reference']: flag(f'previous:{rid}','Referência de abertura inconsistente',{'caixa':rid})
             if r['opening_reference'] is not None and r['opening']!=r['opening_reference']:

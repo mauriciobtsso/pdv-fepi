@@ -636,3 +636,61 @@ O carregamento paralelo reduz a espera, mas a tela continua dependente da respos
 A grelha de quatro colunas depende do espaço disponível. As regras responsivas reduzem para duas colunas e depois para uma coluna.
 
 O Render não foi iniciado nem verificado nesta etapa, conforme o pedido de trabalhar localmente e publicar sem aguardar o deploy.
+
+## 2026-12-14 — Caixa: abertura independente entre plantões e densidade visual menor
+
+### Pedido
+
+Reduzir os textos, as caixas e os elementos visuais. Corrigir a abertura do caixa entre plantões. O operador seguinte pode encontrar zero, mais ou menos dinheiro. O valor do último fechamento não deve ser usado como valor obrigatório para a nova abertura.
+
+### Diagnóstico
+
+`backend/pdv/cash.py` usava o último fechamento do terminal como `opening_reference`. A abertura comparava o valor contado com esse fechamento e exigia justificativa quando os valores eram diferentes.
+
+A tela também passava `context.previous.counted` para o formulário de abertura. Assim, mostrava o fechamento anterior como se fosse o valor esperado do novo plantão.
+
+A folha visual tinha uma densidade alta: raiz de 18 px, títulos grandes, cartões com raio de 22 px, botões com 50 px ou mais e campos com 52 px ou mais.
+
+### Ações executadas
+
+- Removi a comparação obrigatória entre o novo valor contado e o último fechamento.
+- Mantive `previous_id` para histórico e rastreabilidade.
+- Passei `opening_reference` como nulo na nova abertura.
+- Mantive o fechamento anterior visível apenas com a indicação "informativo".
+- Acrescentei a mensagem: "Este valor não define a abertura atual. Conte o dinheiro presente neste plantão."
+- Ajustei o auditor para não marcar a ligação histórica como referência inconsistente quando `opening_reference` é nulo.
+- Atualizei o teste de troca de plantão para abrir com R$ 140,00 depois de um fechamento anterior de R$ 149,00, sem justificativa obrigatória.
+- Reduzi a densidade visual da aplicação em `frontend/src/design-system.css`.
+- Reduzi títulos, cartões, botões, campos, grelhas, listas, indicadores e espaçamentos.
+- Mantive regras responsivas para ecrãs médios e telemóveis.
+
+### Resultado funcional
+
+- Cada plantão começa com o dinheiro contado no momento da abertura.
+- O operador pode abrir com zero, com mais ou com menos dinheiro que o plantão anterior.
+- A diferença do plantão anterior continua registada no fechamento e na auditoria.
+- O último fechamento continua disponível no histórico, mas não bloqueia a abertura seguinte.
+- A conferência depois de voltar ao mesmo caixa continua a usar o valor esperado do caixa atualmente aberto.
+
+### Testes executados
+
+- Suíte completa do backend: 96 aprovados, 2 ignorados.
+- Teste específico de troca de plantão: aprovado.
+- Testes do frontend: 9 aprovados.
+- Build Vite: aprovado; 294 módulos transformados.
+- `git diff --check`: aprovado.
+- Compilação Python de `cash.py`: aprovada.
+
+### Erros encontrados e soluções
+
+O primeiro teste após a alteração ainda encontrou uma ocorrência de auditoria antiga. A causa era o auditor comparar `previous_id` com `opening_reference` mesmo quando a referência estava nula. A condição passou a verificar a ligação apenas quando existe uma referência de abertura.
+
+Depois, o teste ainda esperava duas ocorrências de auditoria automática. A expectativa foi atualizada para uma ocorrência: a diferença real do fechamento anterior.
+
+### Riscos
+
+A abertura deixa de exigir igualdade com o fechamento anterior. A responsabilidade passa a ser a contagem física e a justificativa de qualquer diferença observada no fechamento do próprio plantão.
+
+O valor anterior continua no histórico. Ele não é usado como saldo inicial automático.
+
+O Render não foi iniciado nem verificado nesta etapa. Nenhum dado do Neon foi alterado.

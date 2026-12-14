@@ -111,21 +111,21 @@ def test_cash_handover_and_movements(client):
     assert client.post('/api/users',json={'username':'nextoperator','password':'Oper9!test','role':'Operador'}).status_code==200
     token=client.headers['Authorization'];r=client.post('/api/login',json={'username':'nextoperator','password':'Oper9!test'});client.headers['Authorization']='Bearer '+r.json()['token']
     assert client.get('/api/cash/context').json()['previous']['counted']==14900
-    assert client.post('/api/cash/open',json={'amount':14000}).status_code==422
-    assert client.post('/api/cash/open',json={'amount':14000,'reason':'Diferença física a verificar'}).status_code==200
+    # A troca de plantão aceita o dinheiro contado agora. O último fechamento é apenas histórico.
+    assert client.post('/api/cash/open',json={'amount':14000}).status_code==200
     assert client.get('/api/cash/audit').status_code==403
     assert client.get('/api/cash/history').status_code==403
     client.headers['Authorization']=token
     assert client.post('/api/cash/open',json={'amount':14900}).status_code==409
     assert client.get('/api/cash/context').json()['other_operator']=='nextoperator'
     from pdv.cash import run_audit
-    assert run_audit()==2
-    assert run_audit()==2
-    findings=client.get('/api/cash/audit').json();assert findings['count']==2
-    assert {x['category'] for x in findings['findings']}=={'Diferença na abertura','Diferença no fechamento'}
+    assert run_audit()==1
+    assert run_audit()==1
+    findings=client.get('/api/cash/audit').json();assert findings['count']==1
+    assert {x['category'] for x in findings['findings']}=={'Diferença no fechamento'}
     history=client.get('/api/cash/history').json();assert len(history['movements'])==2 and len(history['registers'])==2
     with db.connection() as c:
-        assert c.execute("SELECT COUNT(*) FROM audit WHERE event='automatic_cash_audit'").fetchone()[0]==2
+        assert c.execute("SELECT COUNT(*) FROM audit WHERE event='automatic_cash_audit'").fetchone()[0]==1
 
 
 def test_recount_required_after_login(client):

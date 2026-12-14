@@ -393,3 +393,40 @@ select, textarea { color: #16283c; }
 .home-list button { width: 100%; margin: 0; }
 @media (max-width: 900px) { .home-grid, .home-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .cash-gate { padding: .7rem; } .cash-gate-top { align-items: flex-start; } .cash-gate-top .brand strong { font-size: .9rem; } .cash-gate-top .brand small { font-size: .76rem; } .cash-gate-actions { display: grid; } .cash-gate-actions button { width: 100%; } .home-grid, .home-list { grid-template-columns: 1fr; } }
+
+/* Densidade visual: textos e caixas menores, sem perder leitura. */
+.layout main { padding: clamp(.85rem, 2vw, 1.6rem); }
+.layout header { margin-bottom: .9rem; }
+.layout header h1 { font-size: clamp(1.55rem, 2.4vw, 2rem); margin-bottom: .35rem; }
+.layout .card { padding: 1rem; border-radius: 14px; }
+.layout .card h2 { font-size: 1.08rem; margin-top: .25rem; }
+.layout .card h3 { font-size: .98rem; }
+.layout button { min-height: 42px; padding: .52rem .8rem; font-size: .9rem; border-radius: 9px; }
+.layout input, .layout select, .layout textarea { min-height: 44px; padding: .52rem .7rem; font-size: .92rem; border-radius: 9px; }
+.layout label { font-size: .88rem; }
+.layout aside { padding: .8rem .65rem; }
+.layout aside button { min-height: 42px; font-size: .88rem; padding: .5rem .6rem; }
+.layout .sale-grid { gap: .8rem; }
+.layout .product-row { padding: .62rem; gap: .6rem; border-radius: 10px; }
+.layout .product-info strong { font-size: .92rem; }
+.layout .product-info small { font-size: .77rem; }
+.layout .product-price { font-size: .95rem; }
+.layout .cart article { padding: .65rem 0; }
+.layout .total strong { font-size: 1.8rem; }
+.layout .payment-grid { gap: .55rem; margin: .75rem 0; }
+.layout .payment-grid button { min-height: 58px; font-size: .9rem; border-radius: 11px; }
+.layout .empty { padding: .8rem .65rem; border-radius: 10px; }
+.layout .notice, .layout .error, .layout .success { padding: .65rem .8rem; font-size: .84rem; border-radius: 9px; }
+.layout .home-hero { padding: .85rem 1rem; }
+.layout .home-hero h2 { font-size: 1.15rem; }
+.layout .home-grid { gap: .5rem; margin-top: .6rem; }
+.layout .home-action { min-height: 66px; padding: .65rem .7rem !important; }
+.layout .home-action strong { font-size: .9rem; }
+.layout .home-action small { font-size: .72rem; }
+.layout .home-list { gap: .45rem; }
+.layout .home-list button { min-height: 38px; }
+.cash-gate-card { padding: 1.25rem; }
+.cash-gate-heading { padding: .9rem 0 .6rem; }
+.cash-gate-heading h1 { font-size: 1.45rem; }
+.cash-loading, .cash-gate-state { padding: .8rem; }
+.previous-cash-note { display: block; margin-top: .5rem; color: var(--ds-muted, #627487); font-size: .78rem; }
