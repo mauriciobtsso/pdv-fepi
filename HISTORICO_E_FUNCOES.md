@@ -588,3 +588,51 @@ O primeiro cartão de ajuda tinha os botões com largura total e fundo azul-clar
 A regra global de cor dos campos parte do princípio de que todos os campos têm fundo branco. Se um campo futuro tiver fundo escuro, precisa de uma regra própria.
 
 O Render não foi verificado nesta etapa, conforme o pedido.
+
+## 2026-12-14 — Tela de vendas: carregamento e ações mais claras
+
+### Pedido
+
+Melhorar a tela de vendas. O login ficava muito tempo em "Carregando informações do caixa…". Depois, a tela mostrava nomes e caixas grandes. A tela principal também estava confusa. Os botões devem ficar alinhados, uniformes e elegantes.
+
+### Diagnóstico
+
+Depois do login, `refresh()` fazia três chamadas ao servidor em sequência: status, produtos e contexto do caixa. A tela ficava à espera de todas as respostas. Durante esse tempo, o `CashGate` mostrava apenas uma mensagem simples.
+
+A tela de abertura usava um cartão grande, com muitos títulos e ações misturadas. A tela Início usava cartões de ação altos e uma lista de botões com larguras diferentes.
+
+### Ações executadas
+
+- Alterei `frontend/src/main.jsx` para carregar status, produtos e contexto do caixa em paralelo com `Promise.all`.
+- Mantive a atualização de cada estado depois de todas as consultas necessárias.
+- Reorganizei o `CashGate` em `frontend/src/cash.jsx`.
+- Separei a marca, o botão de tamanho de texto, a saudação e o estado do caixa.
+- Troquei a mensagem longa por um estado curto: "A preparar o caixa".
+- Acrescentei indicação visual para caixa aberto, caixa fechado e carregamento.
+- Mantive as instruções para conferir o caixa, abrir o caixa, trocar operador e consultar livros.
+- Alinhei as ações inferiores e dei a todos os botões o mesmo tratamento visual.
+- Reduzi o tamanho dos títulos e das caixas de estado.
+- Ajustei `frontend/src/design-system.css` para a tela de abertura, a animação de carregamento e a versão móvel.
+- Ajustei a tela Início: ações principais em grelha uniforme de quatro colunas, duas colunas em ecrãs médios e uma coluna em telemóveis.
+- Ajustei "Outras tarefas" para uma grelha uniforme, em vez de botões com larguras dependentes do texto.
+- Mantive a identidade FEPI e as cores já usadas no projeto.
+
+### Testes executados
+
+- Testes do frontend: 9 aprovados.
+- Build Vite: aprovado; 294 módulos transformados.
+- `git diff --check`: aprovado.
+- Validação estática dos blocos alterados: concluída.
+- Não foram alterados o backend, o Neon ou dados reais.
+
+### Erros encontrados e soluções
+
+A validação inicial com `node --check` falhou porque o Node não valida diretamente ficheiros `.jsx` como módulos JavaScript. O erro não era do código da aplicação. Usei o build Vite, que analisa o JSX com o compilador correto, e o build passou.
+
+### Riscos
+
+O carregamento paralelo reduz a espera, mas a tela continua dependente da resposta do endpoint mais lento. Se um dos pedidos falhar, a operação continua a usar o tratamento de erro global já existente.
+
+A grelha de quatro colunas depende do espaço disponível. As regras responsivas reduzem para duas colunas e depois para uma coluna.
+
+O Render não foi iniciado nem verificado nesta etapa, conforme o pedido de trabalhar localmente e publicar sem aguardar o deploy.
